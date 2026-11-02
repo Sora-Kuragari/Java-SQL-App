@@ -1,0 +1,271 @@
+package database;
+
+import java.sql.*;
+import java.util.*;
+
+import model.QueryStructure;
+
+public class DatabaseService {
+
+    public final DatabaseQuery DBQuery = new DatabaseQuery();
+
+    private Connection connection;
+
+    public DatabaseService(String user, String password) {
+
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+            connection = this.getConnection(user, password);
+        } catch (Exception e) {
+            throw new RuntimeException("Error");
+        }
+
+    }
+
+    private Connection getConnection(String user, String password) throws SQLException
+    {
+        return DriverManager.getConnection(
+            "jdbc:mysql://localhost:3306/C06GunPermitIssuanceDB", user, password);
+    }
+
+    public void closeConnection() throws SQLException
+    {
+        connection.close();
+    }
+
+    public boolean getQuery (QueryStructure query)
+    {
+        StringBuilder stringQuery = new StringBuilder();
+        String joiningType = "";
+        boolean isFirst = true;
+        boolean isFirstOn = true;
+
+        // SELECT
+        stringQuery.append(" SELECT ");
+        if (query.selectColumn != null && !query.selectColumn.isEmpty())
+        {
+            for (String str : query.selectColumn)
+            {
+                if (!isFirst)
+                {
+                    stringQuery.append(", ").append(str);
+                } else
+                {
+                    stringQuery.append(str);
+                    isFirst = false;
+                }
+            }
+        } else
+        {
+            if (query.fromTable == null || query.fromTable.isEmpty()) {
+                return false;
+            }
+
+            for (QueryStructure.Table table : query.fromTable) {
+
+                if (query.fromTable.size() == 1)
+                {
+                    stringQuery.append("* ");
+                } else
+                {
+                    if (!isFirst) {
+                        stringQuery.append(", ").append(table.abbr()).append(".*");
+                    } else
+                    {
+                        stringQuery.append(table.abbr()).append(".*");
+                        isFirst = false;
+                    }
+                }
+            }
+        }
+        
+        isFirst = true;
+
+        // FROM
+        stringQuery.append(" FROM ");
+        if (query.fromTable != null && !query.fromTable.isEmpty())
+        {
+            for (QueryStructure.Table table : query.fromTable)
+            {
+                if (!isFirst)
+                {
+                    isFirstOn = true;
+
+                    if (table.joining().equals(QueryStructure.JoinType.LEFTJOIN))
+                    {
+                        joiningType = " LEFT JOIN ";
+                    } else
+                    {
+                        joiningType = " JOIN ";
+                    }
+    
+                    // {Join/LeftJoin} { } {TableName} { } {TableAbbreviation}
+                    stringQuery.append(joiningType).append(" ").append(table.name()).append(" ").append(table.abbr()).append(" ");
+    
+                    Iterator<QueryStructure.Condition> iterator = query.whereCondition.iterator();
+    
+                    // Loops through every Condition for the On Clause
+                    while (iterator.hasNext())
+                    {
+                        QueryStructure.Condition con = iterator.next();
+    
+                        // Check if the table name matches and Should be a Left Join and Condition is on the On Clause
+                        if (con.where().equals(QueryStructure.ClauseType.ON) && table.name().equals(con.table()))
+                        {
+                            if (!isFirstOn)
+                            {
+                                stringQuery.append(con.operator()).append(" ").append(con.condition()).append(" ");
+                            } else
+                            {
+                                stringQuery.append(" ON ").append(" ").append(con.condition()).append(" ");
+                                isFirstOn = false;
+                            }
+                        }
+                    }
+    
+                } else
+                {
+                    stringQuery.append(table.name()).append(" ").append(table.abbr()).append(" ");
+                    isFirst = false;
+                }
+            }
+        } else
+        {
+            // Cannot proceed when no table is selected
+            return false;
+        }
+
+        isFirst = true;
+        
+        // WHERE
+        if (query.whereCondition != null && !query.whereCondition.isEmpty())
+        {
+            for (QueryStructure.Condition con : query.whereCondition)
+            {
+                if (con.where().equals(QueryStructure.ClauseType.WHERE))
+                {
+
+                    if (!isFirst)
+                    {
+                        stringQuery.append(con.operator()).append(" ").append(con.condition()).append(" ");
+                    } else
+                    {
+                        stringQuery.append(" WHERE ");
+                        stringQuery.append(con.condition()).append(" ");
+                        isFirst = false;
+                    }
+
+                }
+            }
+        }
+        
+        isFirst = true;
+
+        // GROUP BY
+        if (query.groupColumn != null && !query.groupColumn.isEmpty())
+        {
+            stringQuery.append(" GROUP BY ");
+            for (String str : query.groupColumn)
+            {
+                if (!isFirst)
+                {
+                    stringQuery.append(", ").append(str);
+                } else
+                {
+                    stringQuery.append(str);
+                    isFirst = false;
+                }
+            }
+        }
+        
+        isFirst = true;
+
+        // HAVING
+        if (query.whereCondition != null && !query.whereCondition.isEmpty())
+        {
+            for (QueryStructure.Condition con : query.whereCondition)
+            {
+                if (con.where().equals(QueryStructure.ClauseType.HAVING))
+                {
+                    if (!isFirst)
+                    {
+                        stringQuery.append(con.operator()).append(" ").append(con.condition());
+                    } else
+                    {
+                        stringQuery.append(" HAVING ");
+                        stringQuery.append(con.condition()).append(" ");
+                        isFirst = false;
+                    }
+                }
+            }
+        }
+        
+        isFirst = true;
+
+        // ORDER BY
+        if (query.orderTable != null && !query.orderTable.isEmpty())
+        {
+            stringQuery.append(" ORDER BY ");
+            for (QueryStructure.Order order : query.orderTable)
+            {
+                if (!isFirst)
+                {
+                    stringQuery.append(", ").append(order.column()).append(" ").append(order.sort());
+                } else
+                {
+                    stringQuery.append(order.column()).append(" ").append(order.sort());
+                    isFirst = false;
+                }
+            }
+        }
+        
+
+        stringQuery.append(";");
+
+        // Send the query to the MySQL server (not gonna work on it yet)
+        String finalQuery = stringQuery.toString();
+
+        try (
+            Statement stmt = connection.createStatement();
+            ResultSet results = stmt.executeQuery(finalQuery);
+        )
+        {
+            ResultSetMetaData resultsMetaData = results.getMetaData();
+
+            query.resultTable.clear();
+
+            while (results.next()) {
+
+                QueryStructure.Data data = new QueryStructure.Data(new ArrayList<String>(), new ArrayList<String>());
+
+                for (int i = 1; i <= resultsMetaData.getColumnCount(); i++) {
+                    data.columns().add(resultsMetaData.getColumnLabel(i));
+                    data.values().add(results.getString(i));
+                }
+
+                query.resultTable.add(data);
+
+            }
+
+            return true;
+
+        } catch (Exception e) {
+            System.out.println(e);
+            return false;
+        }
+
+        /*
+            SELECT {selectColumn}
+            FROM {fromTable[0].key} {fromTable[1].value} {fromTable[1].key}
+                                    {fromTable[2].value} {fromTable[2].key or onCondition[0].key}
+                                    ON {onCondition[0].value}
+                                    [etc.]
+            WHERE {whereCondition}
+            GROUP BY {groupColumn}
+            HAVING {havingCondition}
+            ORDER BY {orderTable}
+        */
+
+    }
+
+}
