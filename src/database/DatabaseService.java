@@ -7,8 +7,6 @@ import model.QueryStructure;
 
 public class DatabaseService {
 
-    public final DatabaseQuery DBQuery = new DatabaseQuery();
-
     private Connection connection;
 
     public DatabaseService(String user, String password) {
@@ -222,9 +220,10 @@ public class DatabaseService {
 
         stringQuery.append(";");
 
-        // For sending the query to test on MySQL Workbench
         String finalQuery = stringQuery.toString();
+        query.queryString = finalQuery;
 
+        // For sending the query to test on MySQL Workbench
         System.out.println(finalQuery);
 
         try (
