@@ -3,7 +3,7 @@ package main;
 
 import java.util.Scanner;
 
-import database.DatabaseService;
+import model.DatabaseService;
 import model.QueryStructure;
 import testing.QueryTestData;
 
@@ -13,7 +13,10 @@ public class Main {
 
     public static void main(String[] args) {
 
-        System.out.println("NEED THE G03_vehincident FOR TESTING");
+        int choice;
+        boolean running = true;
+
+        System.out.println("NEED THE G03_vehincident!!!");
 
         System.out.print("User: ");
         String username = sc.nextLine();
@@ -22,10 +25,61 @@ public class Main {
 
         DatabaseService DB = new DatabaseService(username, password);
 
-        // QueryStructure query = QueryTestData.testCase1();
+        while (running)
+        {
+            System.out.println("Vehicle Incidents and Violations");
+            System.out.println("[1] - Vehicle");
+            System.out.println("[2] - Driver");
+            System.out.println("[3] - Incident");
+            System.out.println("[4] - Citation");
+
+            if (sc.hasNextInt())
+            {
+                choice = sc.nextInt();
+                if (choice < 1 || choice > 4)
+                {
+                    System.out.println("Invalid");
+                    continue;
+                }
+            } else
+            {
+                System.out.println("Invalid");
+                continue;
+            }
+
+
+            switch (choice) {
+                case 1:
+                    System.out.println("MEMBER 1 work!");
+                    break;
+                case 2:
+                    System.out.println("MEMBER 2 work!");
+                    break;
+                case 3:
+                    System.out.println("MEMBER 3 work!");
+                    break;
+                case 4:
+                    System.out.println("MEMBER 4 work!");
+                    break;
+                case 5:
+                    running = false;
+                    break;
+            
+                default:
+                    break;
+            }
+
+        }
+
+
+
+
+
+
+        QueryStructure query = QueryTestData.testCase1();
         // QueryStructure query = QueryTestData.testCase2();
         // QueryStructure query = QueryTestData.testCase3();
-        QueryStructure query = QueryTestData.testCase4();
+        // QueryStructure query = QueryTestData.testCase4();
         // QueryStructure query = QueryTestData.testCase5();
 
         Boolean isFirst = true;
@@ -56,13 +110,17 @@ public class Main {
             System.out.println("ERROR");
         }
 
+
+
+
+
+        // Closing The Connection ALWAYS
         try {
             DB.closeConnection();
         } catch (Exception e)
         {
             System.out.println(e);
         }
-
     }
 
 }

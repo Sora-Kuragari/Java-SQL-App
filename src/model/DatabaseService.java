@@ -1,9 +1,7 @@
-package database;
+package model;
 
 import java.sql.*;
 import java.util.*;
-
-import model.QueryStructure;
 
 public class DatabaseService {
 
@@ -29,6 +27,12 @@ public class DatabaseService {
     public void closeConnection() throws SQLException
     {
         connection.close();
+    }
+
+    public boolean createData()
+    {
+        System.out.println("STILL WORKING");
+        return true;
     }
 
     public boolean getQuery (QueryStructure query)
