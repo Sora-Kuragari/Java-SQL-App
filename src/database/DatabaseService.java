@@ -25,7 +25,7 @@ public class DatabaseService {
     private Connection getConnection(String user, String password) throws SQLException
     {
         return DriverManager.getConnection(
-            "jdbc:mysql://localhost:3306/C06GunPermitIssuanceDB", user, password);
+            "jdbc:mysql://localhost:3306/G03_vehincident", user, password);
     }
 
     public void closeConnection() throws SQLException
@@ -222,8 +222,10 @@ public class DatabaseService {
 
         stringQuery.append(";");
 
-        // Send the query to the MySQL server (not gonna work on it yet)
+        // For sending the query to test on MySQL Workbench
         String finalQuery = stringQuery.toString();
+
+        System.out.println(finalQuery);
 
         try (
             Statement stmt = connection.createStatement();

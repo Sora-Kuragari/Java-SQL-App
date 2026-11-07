@@ -1,4 +1,3 @@
-
 package testing;
 
 import model.QueryStructure;
@@ -8,87 +7,68 @@ import java.util.Set;
 
 public class QueryTestData {
 
-    public static QueryStructure testCase2() {
+    // TEST CASE 1
+    // Display incidents and their involved vehicles and drivers.
+    public static QueryStructure testCase1() {
 
         Set<String> selectColumn = new LinkedHashSet<>(List.of(
-            "s.name",
-            "c.course_name",
-            "COUNT(e.id) AS enrollment_count"
+            "i.incno",
+            "i.occurat",
+            "i.brgyname",
+            "i.inctype",
+            "v.plateno",
+            "v.make",
+            "v.model",
+            "d.fullname"
         ));
 
         Set<QueryStructure.Table> fromTable = new LinkedHashSet<>(List.of(
-            new QueryStructure.Table(
-                "students", "s", null
-            ),
-            new QueryStructure.Table(
-                "courses", "c", QueryStructure.JoinType.LEFTJOIN
-            ),
-            new QueryStructure.Table(
-                "enrollments", "e", QueryStructure.JoinType.LEFTJOIN
-            )
+            new QueryStructure.Table("incidents", "i", null),
+            new QueryStructure.Table("involvement", "iv", QueryStructure.JoinType.JOIN),
+            new QueryStructure.Table("vehicles", "v", QueryStructure.JoinType.JOIN),
+            new QueryStructure.Table("drivers", "d", QueryStructure.JoinType.LEFTJOIN)
         ));
 
         Set<QueryStructure.Condition> whereCondition = new LinkedHashSet<>(List.of(
 
-            // ON conditions for courses
+            // Incidents -> Involvement
             new QueryStructure.Condition(
-                "courses",
+                "involvement",
                 QueryStructure.ClauseType.ON,
                 null,
-                "s.course_id = c.id"
+                "i.incno = iv.incno"
             ),
 
-            // ON conditions for enrollments
+            // Involvement -> Vehicles
             new QueryStructure.Condition(
-                "enrollments",
+                "vehicles",
                 QueryStructure.ClauseType.ON,
                 null,
-                "s.id = e.student_id"
-            ),
-            new QueryStructure.Condition(
-                "enrollments",
-                QueryStructure.ClauseType.ON,
-                "AND",
-                "e.status = 'Enrolled'"
+                "iv.plateno = v.plateno"
             ),
 
-            // WHERE conditions
+            // Involvement -> Drivers
             new QueryStructure.Condition(
-                "students",
+                "drivers",
+                QueryStructure.ClauseType.ON,
+                null,
+                "iv.licno = d.licno"
+            ),
+
+            // WHERE
+            new QueryStructure.Condition(
+                "incidents",
                 QueryStructure.ClauseType.WHERE,
                 null,
-                "s.age >= 18"
-            ),
-            new QueryStructure.Condition(
-                "students",
-                QueryStructure.ClauseType.WHERE,
-                "AND",
-                "s.status = 'Active'"
-            ),
-
-            // HAVING conditions
-            new QueryStructure.Condition(
-                "enrollments",
-                QueryStructure.ClauseType.HAVING,
-                null,
-                "COUNT(e.id) >= 2"
-            ),
-            new QueryStructure.Condition(
-                "enrollments",
-                QueryStructure.ClauseType.HAVING,
-                "AND",
-                "COUNT(e.id) <= 5"
+                "i.incstat = 'Open'"
             )
         ));
 
-        Set<String> groupColumn = new LinkedHashSet<>(List.of(
-            "s.name",
-            "c.course_name"
-        ));
+        Set<String> groupColumn = new LinkedHashSet<>();
 
         Set<QueryStructure.Order> orderTable = new LinkedHashSet<>(List.of(
-            new QueryStructure.Order("enrollment_count", "DESC"),
-            new QueryStructure.Order("s.name", "ASC")
+            new QueryStructure.Order("i.occurat", "DESC"),
+            new QueryStructure.Order("i.incno", "ASC")
         ));
 
         return new QueryStructure(
@@ -100,117 +80,257 @@ public class QueryTestData {
         );
     }
 
-    public static QueryStructure testCase3() {
+
+    // TEST CASE 2
+    // Display citations, drivers, vehicles, and related incidents.
+    public static QueryStructure testCase2() {
 
         Set<String> selectColumn = new LinkedHashSet<>(List.of(
-            "a.ApplicantNo",
-            "a.LastName",
-            "a.FirstName",
-            "f.SerialNo",
-            "ft.TypeName",
-            "pa.ApplicationNo",
-            "p.PermitNo",
-            "p.ValidityYear",
-            "r.RegionName"
+            "c.citno",
+            "c.issuedat",
+            "c.violtype",
+            "c.fineamt",
+            "c.citstat",
+            "d.fullname",
+            "v.plateno",
+            "v.make",
+            "v.model",
+            "i.incno",
+            "i.brgyname"
         ));
 
         Set<QueryStructure.Table> fromTable = new LinkedHashSet<>(List.of(
-            new QueryStructure.Table("Applicant", "a", null),
-            new QueryStructure.Table("Firearm", "f", QueryStructure.JoinType.JOIN),
-            new QueryStructure.Table("FirearmType", "ft", QueryStructure.JoinType.JOIN),
-            new QueryStructure.Table("PermitApplication", "pa", QueryStructure.JoinType.JOIN),
-            new QueryStructure.Table("Permit", "p", QueryStructure.JoinType.JOIN),
-            new QueryStructure.Table("Region", "r", QueryStructure.JoinType.LEFTJOIN)
+            new QueryStructure.Table("citations", "c", null),
+            new QueryStructure.Table("drivers", "d", QueryStructure.JoinType.JOIN),
+            new QueryStructure.Table("vehicles", "v", QueryStructure.JoinType.JOIN),
+            new QueryStructure.Table("incidents", "i", QueryStructure.JoinType.LEFTJOIN)
         ));
 
         Set<QueryStructure.Condition> whereCondition = new LinkedHashSet<>(List.of(
 
-            // Applicant -> Firearm
+            // Citations -> Drivers
             new QueryStructure.Condition(
-                "Firearm",
+                "drivers",
                 QueryStructure.ClauseType.ON,
                 null,
-                "a.ApplicantNo = f.ApplicantNo"
+                "c.licno = d.licno"
             ),
 
-            // Firearm -> FirearmType
+            // Citations -> Vehicles
             new QueryStructure.Condition(
-                "FirearmType",
+                "vehicles",
                 QueryStructure.ClauseType.ON,
                 null,
-                "f.TypeCode = ft.TypeCode"
+                "c.plateno = v.plateno"
             ),
 
-            // Firearm -> PermitApplication
+            // Citations -> Incidents
             new QueryStructure.Condition(
-                "PermitApplication",
+                "incidents",
                 QueryStructure.ClauseType.ON,
                 null,
-                "f.SerialNo = pa.SerialNo"
+                "c.incno = i.incno"
             ),
 
-            // PermitApplication -> Permit
+            // WHERE
             new QueryStructure.Condition(
-                "Permit",
-                QueryStructure.ClauseType.ON,
-                null,
-                "pa.ApplicationNo = p.ApplicationNo"
-            ),
-
-            // Permit -> Region
-            new QueryStructure.Condition(
-                "Region",
-                QueryStructure.ClauseType.ON,
-                null,
-                "p.IssuedRegionCode = r.RegionCode"
-            ),
-
-            // WHERE conditions
-            new QueryStructure.Condition(
-                "Applicant",
+                "citations",
                 QueryStructure.ClauseType.WHERE,
                 null,
-                "a.ApplicantStatus = 'Active'"
+                "c.citstat = 'Pending'"
             ),
 
             new QueryStructure.Condition(
-                "Applicant",
+                "citations",
                 QueryStructure.ClauseType.WHERE,
                 "AND",
-                "f.FirearmStatus = 'Active'"
+                "c.fineamt >= 1000"
+            )
+        ));
+
+        Set<String> groupColumn = new LinkedHashSet<>();
+
+        Set<QueryStructure.Order> orderTable = new LinkedHashSet<>(List.of(
+            new QueryStructure.Order("c.issuedat", "DESC"),
+            new QueryStructure.Order("c.fineamt", "DESC")
+        ));
+
+        return new QueryStructure(
+            selectColumn,
+            fromTable,
+            whereCondition,
+            groupColumn,
+            orderTable
+        );
+    }
+
+
+    // TEST CASE 3
+    // Display vehicle dispatch records and their corresponding vehicles.
+    public static QueryStructure testCase3() {
+
+        Set<String> selectColumn = new LinkedHashSet<>(List.of(
+            "ds.dispno",
+            "ds.runref",
+            "ds.departs",
+            "ds.origin",
+            "ds.dest",
+            "ds.confat",
+            "v.plateno",
+            "v.make",
+            "v.model",
+            "v.vehclass"
+        ));
+
+        Set<QueryStructure.Table> fromTable = new LinkedHashSet<>(List.of(
+            new QueryStructure.Table("dispatches", "ds", null),
+            new QueryStructure.Table("vehicles", "v", QueryStructure.JoinType.JOIN)
+        ));
+
+        Set<QueryStructure.Condition> whereCondition = new LinkedHashSet<>(List.of(
+
+            // Dispatches -> Vehicles
+            new QueryStructure.Condition(
+                "vehicles",
+                QueryStructure.ClauseType.ON,
+                null,
+                "ds.plateno = v.plateno"
+            ),
+
+            // WHERE
+            new QueryStructure.Condition(
+                "dispatches",
+                QueryStructure.ClauseType.WHERE,
+                null,
+                "ds.departs >= '2026-01-01'"
             ),
 
             new QueryStructure.Condition(
-                "Applicant",
+                "dispatches",
                 QueryStructure.ClauseType.WHERE,
                 "AND",
-                "p.PermitStatus = 'Active'"
+                "v.vehclass = 'ForHire'"
+            )
+        ));
+
+        Set<String> groupColumn = new LinkedHashSet<>();
+
+        Set<QueryStructure.Order> orderTable = new LinkedHashSet<>(List.of(
+            new QueryStructure.Order("ds.departs", "DESC"),
+            new QueryStructure.Order("ds.dispno", "ASC")
+        ));
+
+        return new QueryStructure(
+            selectColumn,
+            fromTable,
+            whereCondition,
+            groupColumn,
+            orderTable
+        );
+    }
+
+
+    // TEST CASE 4
+    // Count the number of incidents per barangay and incident type.
+    public static QueryStructure testCase4() {
+
+        Set<String> selectColumn = new LinkedHashSet<>(List.of(
+            "i.brgycode",
+            "i.brgyname",
+            "i.inctype",
+            "COUNT(i.incno) AS IncidentCount"
+        ));
+
+        Set<QueryStructure.Table> fromTable = new LinkedHashSet<>(List.of(
+            new QueryStructure.Table("incidents", "i", null)
+        ));
+
+        Set<QueryStructure.Condition> whereCondition = new LinkedHashSet<>(List.of(
+
+            // WHERE
+            new QueryStructure.Condition(
+                "incidents",
+                QueryStructure.ClauseType.WHERE,
+                null,
+                "i.occurat >= '2025-01-01'"
             ),
 
+            // HAVING
             new QueryStructure.Condition(
-                "Applicant",
-                QueryStructure.ClauseType.WHERE,
-                "AND",
-                "p.ValidityYear = 2026"
+                "incidents",
+                QueryStructure.ClauseType.HAVING,
+                null,
+                "COUNT(i.incno) > 1"
             )
         ));
 
         Set<String> groupColumn = new LinkedHashSet<>(List.of(
-            "a.ApplicantNo",
-            "a.LastName",
-            "a.FirstName",
-            "f.SerialNo",
-            "ft.TypeName",
-            "pa.ApplicationNo",
-            "p.PermitNo",
-            "p.ValidityYear",
-            "r.RegionName"
+            "i.brgycode",
+            "i.brgyname",
+            "i.inctype"
         ));
 
         Set<QueryStructure.Order> orderTable = new LinkedHashSet<>(List.of(
-            new QueryStructure.Order("a.LastName", "ASC"),
-            new QueryStructure.Order("a.FirstName", "ASC"),
-            new QueryStructure.Order("p.PermitNo", "ASC")
+            new QueryStructure.Order("IncidentCount", "DESC"),
+            new QueryStructure.Order("i.brgyname", "ASC")
+        ));
+
+        return new QueryStructure(
+            selectColumn,
+            fromTable,
+            whereCondition,
+            groupColumn,
+            orderTable
+        );
+    }
+
+
+    // TEST CASE 5
+    // Display all vehicles and their dispatch records, including vehicles
+    // that have not been assigned to any dispatch.
+    public static QueryStructure testCase5() {
+
+        Set<String> selectColumn = new LinkedHashSet<>(List.of(
+            "v.plateno",
+            "v.make",
+            "v.model",
+            "v.vehclass",
+            "v.ownname",
+            "ds.dispno",
+            "ds.runref",
+            "ds.departs",
+            "ds.dest"
+        ));
+
+        Set<QueryStructure.Table> fromTable = new LinkedHashSet<>(List.of(
+            new QueryStructure.Table("vehicles", "v", null),
+            new QueryStructure.Table("dispatches", "ds", QueryStructure.JoinType.LEFTJOIN)
+        ));
+
+        Set<QueryStructure.Condition> whereCondition = new LinkedHashSet<>(List.of(
+
+            // Vehicles -> Dispatches
+            new QueryStructure.Condition(
+                "dispatches",
+                QueryStructure.ClauseType.ON,
+                null,
+                "v.plateno = ds.plateno"
+            ),
+
+            // WHERE
+            new QueryStructure.Condition(
+                "vehicles",
+                QueryStructure.ClauseType.WHERE,
+                null,
+                "v.vehclass = 'ForHire'"
+            )
+        ));
+
+        Set<String> groupColumn = new LinkedHashSet<>();
+
+        Set<QueryStructure.Order> orderTable = new LinkedHashSet<>(List.of(
+            new QueryStructure.Order("v.plateno", "ASC"),
+            new QueryStructure.Order("ds.departs", "DESC")
         ));
 
         return new QueryStructure(

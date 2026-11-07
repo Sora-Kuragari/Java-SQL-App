@@ -13,7 +13,7 @@ public class Main {
 
     public static void main(String[] args) {
 
-        System.out.println("NEED THE C06GunPermitIssuanceDB AS TEST CASE");
+        System.out.println("NEED THE G03_vehincident FOR TESTING");
 
         System.out.print("User: ");
         String username = sc.nextLine();
@@ -22,9 +22,11 @@ public class Main {
 
         DatabaseService DB = new DatabaseService(username, password);
 
-        // DB.getQuery(QueryTestData.testCase2());
-
-        QueryStructure query = QueryTestData.testCase3();
+        // QueryStructure query = QueryTestData.testCase1();
+        // QueryStructure query = QueryTestData.testCase2();
+        // QueryStructure query = QueryTestData.testCase3();
+        QueryStructure query = QueryTestData.testCase4();
+        // QueryStructure query = QueryTestData.testCase5();
 
         Boolean isFirst = true;
 
@@ -49,6 +51,9 @@ public class Main {
                     System.out.printf("%15s | ", value);
                 }
             }
+        } else
+        {
+            System.out.println("ERROR");
         }
 
         try {
