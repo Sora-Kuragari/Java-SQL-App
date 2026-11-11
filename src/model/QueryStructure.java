@@ -2,6 +2,7 @@ package model;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -19,17 +20,20 @@ public class QueryStructure
         HAVING
     }
 
+    // Statment {Column} { = / < / > / IN } {Value}
+    public static record Statement(String column, String operator, List<String> value) {}
+
     // Table {Name} {Abbrev} {JOIN / LEFTJOIN}
     public static record Table(String name, String abbr, JoinType joining) {}
 
-    // Condition {Table} {ON / WHERE / HAVING} {AND / OR} { = / NOT / IN / YEAR / etc.}
+    // Condition {Table} {ON / WHERE / HAVING} {AND / OR} { = / > / < / IN / YEAR / etc.}
     public static record Condition(String table, ClauseType where, String operator, String condition) {}
  
     // Order {Column} {ASC / DESC}
     public static record Order(String column, String sort) {}
 
-    // Data
-    public static record Data(List<String> columns, List<String> values) {}
+    // // Data
+    // public static record Data(Map<String, String> data) {}
 
     // SELECT
     public Set<String> selectColumn = new LinkedHashSet<>();
@@ -44,7 +48,7 @@ public class QueryStructure
 
     // RESULTS
     public String queryString;
-    public List<Data> resultTable = new ArrayList<>();
+    public List<Map<String, String>> resultTable = new ArrayList<>();
 
 
     /* ADDING AND REMOVING */

@@ -1,6 +1,11 @@
 
 package testing;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import model.QueryStructure;
 
 public class QueryTestData {
@@ -211,5 +216,42 @@ public class QueryTestData {
 
         return query;
     }
+
+    public static Map<String, String> addFirearmTypeTest1()
+        {
+        Map<String, String> insert = new LinkedHashMap<>();
+        insert.put("TypeCode", "EX");
+        insert.put("TypeName", "Explosive");
+        return insert;
+        }
+
+        public static Map<String, String> addFirearmTypeTest2()
+        {
+        Map<String, String> insert = new LinkedHashMap<>();
+        insert.put("TypeCode", "SR");
+        insert.put("TypeName", "Sniper Rifle");
+        return insert;
+        }
+
+        public static Map<String, String> updateFirearmTypeTest1()
+        {
+        Map<String, String> update = new LinkedHashMap<>();
+        update.put("TypeName", "Updated");
+        return update;
+        }
+
+        public static List<QueryStructure.Statement> firearmTypeConditionTest1()
+        {
+        return List.of(
+                new QueryStructure.Statement("TypeCode", "=", List.of("EX"))
+        );
+        }
+
+        public static List<QueryStructure.Statement> firearmTypeConditionTest2()
+        {
+        return List.of(
+                new QueryStructure.Statement("TypeName", "LIKE", List.of("%Rifle%"))
+        );
+        }
 
 }

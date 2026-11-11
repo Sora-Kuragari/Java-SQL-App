@@ -7,7 +7,7 @@ public class DatabaseService {
 
     private Connection connection;
 
-    public DatabaseService(String user, String password) {
+    public void login(String user, String password) {
 
         try {
             Class.forName("com.mysql.cj.jdbc.Driver");
@@ -21,18 +21,12 @@ public class DatabaseService {
     private Connection getConnection(String user, String password) throws SQLException
     {
         return DriverManager.getConnection(
-            "jdbc:mysql://localhost:3306/G03_vehincident", user, password);
+            "jdbc:mysql://localhost:3306/C06GunPermitIssuanceDB", user, password);
     }
 
     public void closeConnection() throws SQLException
     {
         connection.close();
-    }
-
-    public boolean createData()
-    {
-        System.out.println("STILL WORKING");
-        return true;
     }
 
     public boolean getQuery (QueryStructure query)
@@ -241,11 +235,11 @@ public class DatabaseService {
 
             while (results.next()) {
 
-                QueryStructure.Data data = new QueryStructure.Data(new ArrayList<String>(), new ArrayList<String>());
+                Map<String, String> data = new LinkedHashMap<>();
 
                 for (int i = 1; i <= resultsMetaData.getColumnCount(); i++) {
-                    data.columns().add(resultsMetaData.getColumnLabel(i));
-                    data.values().add(results.getString(i));
+
+                    data.put(resultsMetaData.getColumnLabel(i), results.getString(i));
                 }
 
                 query.resultTable.add(data);
@@ -272,5 +266,277 @@ public class DatabaseService {
         */
 
     }
+
+    /**
+     * Insert a new record
+     * @param table - Where the new record is inserted
+     * @param insert - A key-value pair (ColumnName = Value)
+     * @return
+     */
+    public boolean addRecord (String table, Map<String, String> insert)
+    {
+        if (insert.isEmpty())
+        {
+            return false;
+        }
+
+        boolean isFirst = true;
+
+        List<String> columns = new ArrayList<>();
+        List<String> values = new ArrayList<>();
+
+        for (Map.Entry<String, String> entry : insert.entrySet())
+        {
+            columns.add(entry.getKey());
+            values.add(entry.getValue());
+        }
+
+        StringBuilder statement = new StringBuilder();
+
+        statement.append("INSERT INTO ").append(table).append(" ( ");
+
+        for (String str : columns)
+        {
+            if (!isFirst)
+            {
+                statement.append(" , ");
+            }
+            statement.append(str);
+            isFirst = false;
+        }
+
+        statement.append(" ) VALUES ( ");
+
+        isFirst = true;
+        for (int i = 0; i < values.size(); i++)
+        {
+            if (!isFirst)
+            {
+                statement.append(" , ");
+            }
+            statement.append("?");
+            isFirst = false;
+        }
+
+        statement.append(" )");
+
+        String finalString = statement.toString();
+
+        try (
+            PreparedStatement stmt = connection.prepareStatement(finalString);
+        )
+        {
+
+            for (int i = 0; i < values.size(); i++)
+            {
+                stmt.setString(i + 1, values.get(i));
+            }
+
+            stmt.executeUpdate();
+
+        } catch (Exception e)
+        {
+            System.out.println("ERROR: " + e);
+            return false;
+        }
+
+        return true;
+
+    }
+
+    /**
+     * Updates a record
+     * @param table - Name of the table where the record is
+     * @param insert - KeyValuePair of the column and the value it needs to update
+     * @param conditions - The specific ID/s
+     * @return
+     */
+    public boolean updateRecord (String table, Map<String, String> insert, List<QueryStructure.Statement> conditions)
+    {
+        if (insert.isEmpty() || conditions.isEmpty())
+        {
+            return false;
+        }
+
+        boolean isFirst = true;
+
+        StringBuilder statement = new StringBuilder();
+
+        statement.append("UPDATE ").append(table).append(" SET ");
+
+        for (Map.Entry<String, String> entry : insert.entrySet())
+        {
+            if (!isFirst)
+            {
+                statement.append(" , ");
+            }
+
+            statement.append(entry.getKey()).append(" = ? ");
+            isFirst = false;
+        }
+
+        statement.append(" WHERE ");
+
+        isFirst = true;
+        for (QueryStructure.Statement condition: conditions)
+        {
+
+            if (!isFirst)
+            {
+                statement.append(" AND ");
+            }
+
+            statement.append(condition.column()).append(" ").append(condition.operator());
+            
+            if (condition.operator().equals("IN"))
+            {
+                statement.append("( ");
+
+                isFirst = true;
+                for (int i = 0; i < condition.value().size(); i++)
+                {
+                    if (!isFirst)
+                    {
+                        statement.append(" , ");
+                    }
+
+                    statement.append(" ? ");
+                    isFirst = false;
+                }
+
+                statement.append(" ) ");
+            } else
+            {
+                statement.append(" ? ");
+            }
+            
+            isFirst = false;
+        }
+
+        String finalString = statement.toString();
+
+        try (
+            PreparedStatement stmt = connection.prepareStatement(finalString);
+        )
+        {
+            int i = 1;
+            for (Map.Entry<String, String> entry : insert.entrySet())
+            {
+                stmt.setString(i, entry.getValue());
+                i++;
+            }
+
+            for (QueryStructure.Statement condition : conditions)
+            {
+                for (String str : condition.value())
+                {
+                    stmt.setString(i, str);
+                    i++;
+
+                    if (!condition.operator().equals("IN"))
+                    {
+                        break;
+                    }
+                }
+            }
+
+            stmt.executeUpdate();
+
+        } catch (Exception e)
+        {
+            System.out.println("ERROR: " + e);
+            return false;
+        }
+
+
+        return true;
+    }
+
+    
+    /**
+     * Delete a record
+     * @param table - Name of the table where a record will be deleted
+     * @param conditions - Conditions to specify which record to delete
+     * @return
+     */
+    public boolean deleteRecord(String table, List<QueryStructure.Statement> conditions)
+    {
+        if (conditions.isEmpty())
+        {
+            return false;
+        }
+
+        boolean isFirst = true;
+
+        StringBuilder statement = new StringBuilder();
+
+        statement.append("DELETE FROM ").append(table).append(" WHERE ");
+
+        for (QueryStructure.Statement condition : conditions)
+        {
+            if (!isFirst)
+            {
+                statement.append(" AND ");
+            }
+
+            statement.append(condition.column()).append(" ").append(condition.operator());
+
+            if (condition.operator().equals("IN"))
+            {
+                statement.append(" ( ");
+
+                isFirst = true;
+                for (int j = 0; j < condition.value().size(); j++)
+                {
+                    if (!isFirst)
+                    {
+                        statement.append(" , ");
+                    }
+
+                    statement.append(" ? ");
+                    isFirst = false;
+                }
+
+                statement.append(" ) ");
+            } else
+            {
+                statement.append(" ? ");
+            }
+
+            isFirst = false;
+        }
+
+        String finalString = statement.toString();
+
+        try (
+            PreparedStatement stmt = connection.prepareStatement(finalString);
+        )
+        {
+            int i = 1;
+            for (QueryStructure.Statement condition : conditions)
+            {
+                for (String str : condition.value())
+                {
+                    stmt.setString(i, str);
+                    i++;
+
+                    if (!condition.operator().equals("IN"))
+                    {
+                        break;
+                    }
+                }
+            }
+
+            stmt.executeUpdate();
+
+        } catch (Exception e)
+        {
+            System.out.println("ERROR: " + e);
+            return false;
+        }
+
+        return true;
+    }
+
 
 }
