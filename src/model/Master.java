@@ -1,6 +1,7 @@
 package model;
 
 import java.util.List;
+import java.util.Map;
 
 import main.Main;
 
@@ -31,7 +32,7 @@ public class Master {
 
         if (Main.DB.getQuery(query))
         {
-            for (QueryStructure.Data data : query.resultTable)
+            for (Map<String, String> data : query.resultTable)
             {
                 for (String value : data.values())
                 {
@@ -71,7 +72,7 @@ public class Master {
      * @param table - Where it will find
      * @return
      */
-    public QueryStructure getRecords (List<String> key, String table)
+    public Map<String, String> getRecords (List<String> key, String table)
     {
 
         QueryStructure query = new QueryStructure();

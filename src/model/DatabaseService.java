@@ -21,7 +21,7 @@ public class DatabaseService {
     private Connection getConnection(String user, String password) throws SQLException
     {
         return DriverManager.getConnection(
-            "jdbc:mysql://localhost:3306/C06GunPermitIssuanceDB", user, password);
+            "jdbc:mysql://localhost:3306/G03_vehincident", user, password);
     }
 
     public void closeConnection() throws SQLException
@@ -29,15 +29,21 @@ public class DatabaseService {
         connection.close();
     }
 
-    public boolean getQuery (QueryStructure query)
+    
+    public boolean getQuery(QueryStructure query)
     {
         StringBuilder stringQuery = new StringBuilder();
         String joiningType = "";
+
+        // Stores PreparedStatement values
+        List<String> parameters = new ArrayList<>();
+
         boolean isFirst = true;
         boolean isFirstOn = true;
 
         // SELECT
         stringQuery.append(" SELECT ");
+
         if (query.selectColumn != null && !query.selectColumn.isEmpty())
         {
             for (String str : query.selectColumn)
@@ -57,8 +63,8 @@ public class DatabaseService {
                 return false;
             }
 
-            for (QueryStructure.Table table : query.fromTable) {
-
+            for (QueryStructure.Table table : query.fromTable)
+            {
                 if (query.fromTable.size() == 1)
                 {
                     stringQuery.append("* ");
@@ -74,11 +80,12 @@ public class DatabaseService {
                 }
             }
         }
-        
+
         isFirst = true;
 
         // FROM
         stringQuery.append(" FROM ");
+
         if (query.fromTable != null && !query.fromTable.isEmpty())
         {
             for (QueryStructure.Table table : query.fromTable)
@@ -94,45 +101,82 @@ public class DatabaseService {
                     {
                         joiningType = " JOIN ";
                     }
-    
-                    // {Join/LeftJoin} { } {TableName} { } {TableAbbreviation}
+
                     stringQuery.append(joiningType).append(" ").append(table.name()).append(" ").append(table.abbr()).append(" ");
-    
+
                     Iterator<QueryStructure.Condition> iterator = query.whereCondition.iterator();
-    
-                    // Loops through every Condition for the On Clause
+
+                    // ON
                     while (iterator.hasNext())
                     {
                         QueryStructure.Condition con = iterator.next();
-    
-                        // Check if the table name matches and Should be a Left Join and Condition is on the On Clause
+
                         if (con.where().equals(QueryStructure.ClauseType.ON) && table.name().equals(con.table()))
                         {
+                            QueryStructure.Statement condition = con.condition();
+
                             if (!isFirstOn)
                             {
-                                stringQuery.append(con.operator()).append(" ").append(con.condition()).append(" ");
+                                stringQuery.append(con.operator()).append(" ");
                             } else
                             {
-                                stringQuery.append(" ON ").append(" ").append(con.condition()).append(" ");
+                                stringQuery.append(" ON ");
+                            }
+
+                            // Column + comparison operator + placeholders
+                            stringQuery.append(condition.column()).append(" ").append(condition.operator()).append(" ");
+
+                            if (condition.operator().equals("IN"))
+                            {
+                                stringQuery.append("(");
+
+                                boolean yes = true;
+                                for (int i = 0; i < condition.value().size(); i++)
+                                {
+                                    if (!yes)
+                                    {
+                                        stringQuery.append(" , ?");
+                                    } else
+                                    {
+                                        stringQuery.append("?");
+                                        yes = false;
+                                    }
+                                }
+                                stringQuery.append(")");
+
+                            } else if (isFirstOn)
+                            {
+                                stringQuery.append(condition.value().get(0));
+                            } else
+                            {
+                                stringQuery.append(" ? ");
+                            }
+
+                            // Collect values
+                            if (isFirstOn)
+                            {
                                 isFirstOn = false;
+                            } else
+                            {
+                                parameters.addAll(condition.value());
                             }
                         }
                     }
-    
+
                 } else
                 {
                     stringQuery.append(table.name()).append(" ").append(table.abbr()).append(" ");
+
                     isFirst = false;
                 }
             }
         } else
         {
-            // Cannot proceed when no table is selected
             return false;
         }
 
         isFirst = true;
-        
+
         // WHERE
         if (query.whereCondition != null && !query.whereCondition.isEmpty())
         {
@@ -140,27 +184,55 @@ public class DatabaseService {
             {
                 if (con.where().equals(QueryStructure.ClauseType.WHERE))
                 {
+                    QueryStructure.Statement condition = con.condition();
 
                     if (!isFirst)
                     {
-                        stringQuery.append(con.operator()).append(" ").append(con.condition()).append(" ");
+                        stringQuery.append(" ").append(con.operator()).append(" ");
                     } else
                     {
                         stringQuery.append(" WHERE ");
-                        stringQuery.append(con.condition()).append(" ");
                         isFirst = false;
                     }
 
+                    stringQuery.append(condition.column()).append(" ").append(condition.operator()).append(" ");
+
+                    if (condition.operator().equals("IN"))
+                    {
+                        stringQuery.append("(");
+
+                        boolean yes = true;
+                        for (int i = 0; i < condition.value().size(); i++)
+                        {
+                            if (!yes)
+                            {
+                                stringQuery.append(" , ?");
+                            } else
+                            {
+                                stringQuery.append("?");
+                                yes = false;
+                            }
+                        }
+                        stringQuery.append(")");
+
+                    } else
+                    {
+                        stringQuery.append("?");
+                    }
+
+                    // Collect values
+                    parameters.addAll(condition.value());
                 }
             }
         }
-        
+
         isFirst = true;
 
         // GROUP BY
         if (query.groupColumn != null && !query.groupColumn.isEmpty())
         {
             stringQuery.append(" GROUP BY ");
+
             for (String str : query.groupColumn)
             {
                 if (!isFirst)
@@ -173,7 +245,7 @@ public class DatabaseService {
                 }
             }
         }
-        
+
         isFirst = true;
 
         // HAVING
@@ -183,25 +255,55 @@ public class DatabaseService {
             {
                 if (con.where().equals(QueryStructure.ClauseType.HAVING))
                 {
+                    QueryStructure.Statement condition = con.condition();
+
                     if (!isFirst)
                     {
-                        stringQuery.append(con.operator()).append(" ").append(con.condition());
+                        stringQuery.append(" ").append(con.operator()).append(" ");
                     } else
                     {
                         stringQuery.append(" HAVING ");
-                        stringQuery.append(con.condition()).append(" ");
                         isFirst = false;
                     }
+
+                    stringQuery.append(condition.column()).append(" ").append(condition.operator()).append(" ");
+
+                    if (condition.operator().equals("IN"))
+                    {
+                        stringQuery.append("(");
+
+                        boolean yes = true;
+                        for (int i = 0; i < condition.value().size(); i++)
+                        {
+                            if (!yes)
+                            {
+                                stringQuery.append(" , ?");
+                            } else
+                            {
+                                stringQuery.append("?");
+                                yes = false;
+                            }
+                        }
+                        stringQuery.append(")");
+
+                    } else
+                    {
+                        stringQuery.append("?");
+                    }
+
+                    // Collect values
+                    parameters.addAll(condition.value());
                 }
             }
         }
-        
+
         isFirst = true;
 
         // ORDER BY
         if (query.orderTable != null && !query.orderTable.isEmpty())
         {
             stringQuery.append(" ORDER BY ");
+
             for (QueryStructure.Order order : query.orderTable)
             {
                 if (!isFirst)
@@ -210,48 +312,62 @@ public class DatabaseService {
                 } else
                 {
                     stringQuery.append(order.column()).append(" ").append(order.sort());
+
                     isFirst = false;
                 }
             }
         }
-        
 
         stringQuery.append(";");
 
         String finalQuery = stringQuery.toString();
         query.queryString = finalQuery;
 
-        // For sending the query to test on MySQL Workbench
+        // For testing on MySQL Workbench
         System.out.println(finalQuery);
 
         try (
-            Statement stmt = connection.createStatement();
-            ResultSet results = stmt.executeQuery(finalQuery);
+            PreparedStatement stmt = connection.prepareStatement(finalQuery)
         )
         {
-            ResultSetMetaData resultsMetaData = results.getMetaData();
 
-            query.resultTable.clear();
-
-            while (results.next()) {
-
-                Map<String, String> data = new LinkedHashMap<>();
-
-                for (int i = 1; i <= resultsMetaData.getColumnCount(); i++) {
-
-                    data.put(resultsMetaData.getColumnLabel(i), results.getString(i));
-                }
-
-                query.resultTable.add(data);
-
+            // Bind parameters
+            for (int i = 0; i < parameters.size(); i++)
+            {
+                stmt.setString(i + 1, parameters.get(i));
             }
 
-            return true;
+            System.out.println(stmt.toString());
+
+            try (ResultSet results = stmt.executeQuery())
+            {
+                ResultSetMetaData resultsMetaData = results.getMetaData();
+
+                query.resultTable.clear();
+
+                while (results.next())
+                {
+                    Map<String, String> data = new LinkedHashMap<>();
+
+                    for (int i = 1; i <= resultsMetaData.getColumnCount(); i++)
+                    {
+                        data.put(
+                            resultsMetaData.getColumnLabel(i),
+                            results.getString(i)
+                        );
+                    }
+
+                    query.resultTable.add(data);
+                }
+
+                return true;
+            }
 
         } catch (Exception e) {
             System.out.println(e);
             return false;
         }
+
 
         /*
             SELECT {selectColumn}

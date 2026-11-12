@@ -23,11 +23,11 @@ public class QueryStructure
     // Statment {Column} { = / < / > / IN } {Value}
     public static record Statement(String column, String operator, List<String> value) {}
 
-    // Table {Name} {Abbrev} {JOIN / LEFTJOIN}
+    // Table {Name} {Abbrev / Alias} {JOIN / LEFTJOIN}
     public static record Table(String name, String abbr, JoinType joining) {}
 
-    // Condition {Table} {ON / WHERE / HAVING} {AND / OR} { = / > / < / IN / YEAR / etc.}
-    public static record Condition(String table, ClauseType where, String operator, String condition) {}
+    // Condition {Table} {ON / WHERE / HAVING} {AND / OR} { condition = value }
+    public static record Condition(String table, ClauseType where, String operator, Statement condition) {}
  
     // Order {Column} {ASC / DESC}
     public static record Order(String column, String sort) {}
@@ -94,7 +94,7 @@ public class QueryStructure
      * @param operator - (AND , OR)
      * @param condition - Full statement (e.g. "Location IN('PH', 'JP', 'US')")
      */
-    public void addCondition(String table, ClauseType where, String operator, String condition)
+    public void addCondition(String table, ClauseType where, String operator, Statement condition)
     {
         Condition conditions = new Condition(table, where, operator, condition);
 

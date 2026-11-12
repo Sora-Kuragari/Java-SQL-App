@@ -3,6 +3,7 @@ package main;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Scanner;
 
 import model.DatabaseService;
@@ -22,6 +23,7 @@ public class Main {
         int choice = 0;
         boolean running = true;
 
+        /* TOUCH ONLY IF YOU UNDERSTAND */
         System.out.println("NEED THE G03_vehincident!!!");
 
         System.out.print("User: ");
@@ -30,6 +32,7 @@ public class Main {
         String password = sc.nextLine();
 
         DB.login(username, password);
+        /* END */
 
         // while (running)
         // {
@@ -77,77 +80,58 @@ public class Main {
         // }
 
         /* TEST CASE FOR INSERTING, UPDATING and DELETING */
-        /* Need the `C06GunPermitIssuanceDB` */
 
-        // DB.addRecord("FirearmType", QueryTestData.addFirearmTypeTest1());
-
-        // DB.updateRecord(
-        //     "FirearmType",
-        //     QueryTestData.updateFirearmTypeTest1(),
-        //     QueryTestData.firearmTypeConditionTest1()
-        // );
-
-        // DB.deleteRecord(
-        //     "FirearmType",
-        //     QueryTestData.firearmTypeConditionTest1()
-        // );
-
-
-        // Master ms = new Master(5);
-
-        /* TEST CASE FOR GENERATING ID WHEN CREATING NEW RECORD */
-        // System.out.println(ms.generateID("citno", "citations"));
-
-        // System.out.println("\n\n\n\n\n");
-
-        /* TEST CASES in QUERY STATEMENTS */
-        // QueryStructure query = QueryTestData.testCase1();
-        // QueryStructure query = QueryTestData.testCase2();
-        // QueryStructure query = QueryTestData.testCase3();
-        // QueryStructure query = QueryTestData.testCase4();
-        // QueryStructure query = QueryTestData.testCase5();
-
-        /* TEST CASE FOR TESTING FINDING SPECIFIC RECORD */
-        // List<String> conds = new ArrayList<>();
-        // conds.add("incno = 'I2500729'");
-        // conds.add("plateno = 'G03-0171'");
-        // QueryStructure query = ms.getRecords(conds, "involvement");
-
-
-
-        // /* FOR SEEING THE RESULT */
-        // Boolean isFirst = true;
-
-        // if (DB.getQuery(query))
-        // {
-        //     for (QueryStructure.Data row : query.resultTable)
-        //     {
-        //         if (isFirst)
-        //         {
-        //             for (String column : row.columns())
-        //             {
-        //                 System.out.printf("%15s | ", column);
-        //                 isFirst = false;
-        //             }
-
-        //         }
-
-        //         System.out.println("");
-
-        //         for (String value : row.values())
-        //         {
-        //             System.out.printf("%15s | ", value);
-        //         }
-        //     }
-        // } else
-        // {
-        //     System.out.println("ERROR");
-        // }
+        // GET QUERY
+        QueryStructure query = QueryTestData.testCase1();
+        // QueryStructure query = QueryTestData.getQueryTest2();
+        // QueryStructure query = QueryTestData.getQueryTest3();
 
 
 
 
+        
 
+        /* FOR SEEING THE RESULT */
+        Boolean isFirst = true;
+
+        if (DB.getQuery(query))
+        {
+            for (Map<String, String> row : query.resultTable)
+            {
+                if (isFirst)
+                {
+                    for (String column : row.keySet())
+                    {
+                        System.out.printf("%15s | ", column);
+                    }
+
+                    System.out.println();
+                    isFirst = false;
+                }
+
+                for (String value : row.values())
+                {
+                    System.out.printf("%15s | ", value);
+                }
+
+                System.out.println();
+            }
+
+            if (query.resultTable.isEmpty())
+            {
+                System.out.println("No records found.");
+            }
+
+        }
+        else
+        {
+            System.out.println("ERROR");
+        }
+
+
+
+
+        /* DO NOT TOUCH */
         // Closing The Connection ALWAYS
         try {
             DB.closeConnection();

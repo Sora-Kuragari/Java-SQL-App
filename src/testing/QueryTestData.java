@@ -25,6 +25,7 @@ public class QueryTestData {
         query.addSelect("v.make");
         query.addSelect("v.model");
         query.addSelect("d.fullname");
+        query.addSelect("iv.role");
 
         // FROM
         query.addTable("incidents", "i", null);
@@ -34,17 +35,17 @@ public class QueryTestData {
 
         // ON
         query.addCondition("involvement", QueryStructure.ClauseType.ON, null,
-                "i.incno = iv.incno");
+                new QueryStructure.Statement("i.incno", "=", List.of("iv.incno")));
 
         query.addCondition("vehicles", QueryStructure.ClauseType.ON, null,
-                "iv.plateno = v.plateno");
+                new QueryStructure.Statement("iv.plateno", "=", List.of("v.plateno")));
 
         query.addCondition("drivers", QueryStructure.ClauseType.ON, null,
-                "iv.licno = d.licno");
+                new QueryStructure.Statement("iv.licno", "=", List.of("d.licno")));
 
         // WHERE
         query.addCondition("incidents", QueryStructure.ClauseType.WHERE, null,
-                "i.incstat = 'Open'");
+                new QueryStructure.Statement("i.incstat", "=", List.of("Open")));
 
         // ORDER BY
         query.addOrder("i.occurat", "DESC");
@@ -81,20 +82,20 @@ public class QueryTestData {
 
         // ON
         query.addCondition("drivers", QueryStructure.ClauseType.ON, null,
-                "c.licno = d.licno");
+                new QueryStructure.Statement("c.licno", "=", List.of("d.licno")));
 
         query.addCondition("vehicles", QueryStructure.ClauseType.ON, null,
-                "c.plateno = v.plateno");
+                new QueryStructure.Statement("c.plateno", "=", List.of("v.plateno")));
 
         query.addCondition("incidents", QueryStructure.ClauseType.ON, null,
-                "c.incno = i.incno");
+                new QueryStructure.Statement("c.incno", "=", List.of("i.incno")));
 
         // WHERE
         query.addCondition("citations", QueryStructure.ClauseType.WHERE, null,
-                "c.citstat = 'Pending'");
+                new QueryStructure.Statement("c.citstat", "=", List.of("Pending")));
 
         query.addCondition("citations", QueryStructure.ClauseType.WHERE, "AND",
-                "c.fineamt >= 1000");
+                new QueryStructure.Statement("c.fineamt", ">=", List.of("1000")));
 
         // ORDER BY
         query.addOrder("c.issuedat", "DESC");
@@ -128,14 +129,14 @@ public class QueryTestData {
 
         // ON
         query.addCondition("vehicles", QueryStructure.ClauseType.ON, null,
-                "ds.plateno = v.plateno");
+                new QueryStructure.Statement("ds.plateno", "=", List.of("v.plateno")));
 
         // WHERE
         query.addCondition("dispatches", QueryStructure.ClauseType.WHERE, null,
-                "ds.departs >= '2025-01-01'");
+                new QueryStructure.Statement("ds.departs", ">=", List.of("2025-01-01")));
 
-        query.addCondition("dispatches", QueryStructure.ClauseType.WHERE, "AND",
-                "v.vehclass = 'ForHire'");
+        query.addCondition("vehicles", QueryStructure.ClauseType.WHERE, "AND",
+                new QueryStructure.Statement("v.vehclass", "=", List.of("ForHire")));
 
         // ORDER BY
         query.addOrder("ds.departs", "DESC");
@@ -162,7 +163,7 @@ public class QueryTestData {
 
         // WHERE
         query.addCondition("incidents", QueryStructure.ClauseType.WHERE, null,
-                "i.occurat >= '2025-01-01'");
+                new QueryStructure.Statement("i.occurat", ">=", List.of("2025-01-01")));
 
         // GROUP BY
         query.addGroup("i.brgycode");
@@ -171,7 +172,7 @@ public class QueryTestData {
 
         // HAVING
         query.addCondition("incidents", QueryStructure.ClauseType.HAVING, null,
-                "COUNT(i.incno) > 1");
+                new QueryStructure.Statement("COUNT(i.incno)", ">", List.of("1")));
 
         // ORDER BY
         query.addOrder("IncidentCount", "DESC");
@@ -204,11 +205,11 @@ public class QueryTestData {
 
         // ON
         query.addCondition("dispatches", QueryStructure.ClauseType.ON, null,
-                "v.plateno = ds.plateno");
+                new QueryStructure.Statement("v.plateno", "=", List.of("ds.plateno")));
 
         // WHERE
         query.addCondition("vehicles", QueryStructure.ClauseType.WHERE, null,
-                "v.vehclass = 'ForHire'");
+                new QueryStructure.Statement("v.vehclass", "=", List.of("ForHire")));
 
         // ORDER BY
         query.addOrder("v.plateno", "ASC");
@@ -217,41 +218,105 @@ public class QueryTestData {
         return query;
     }
 
-    public static Map<String, String> addFirearmTypeTest1()
-        {
-        Map<String, String> insert = new LinkedHashMap<>();
-        insert.put("TypeCode", "EX");
-        insert.put("TypeName", "Explosive");
-        return insert;
-        }
 
-        public static Map<String, String> addFirearmTypeTest2()
-        {
-        Map<String, String> insert = new LinkedHashMap<>();
-        insert.put("TypeCode", "SR");
-        insert.put("TypeName", "Sniper Rifle");
-        return insert;
-        }
+    // INSERT TEST 1
+    // Insert a new incident.
+    public static Map<String, String> addIncidentTest1() {
 
-        public static Map<String, String> updateFirearmTypeTest1()
-        {
+        Map<String, String> insert = new LinkedHashMap<>();
+
+        insert.put("incno", "TST-INC-01");
+        insert.put("occurat", "2025-10-15 08:30:00");
+        insert.put("brgycode", "B001");
+        insert.put("brgyname", "Test Barangay");
+        insert.put("location", "Test Road");
+        insert.put("inctype", "Collision");
+        insert.put("summary", "Test incident record");
+        insert.put("incstat", "Open");
+
+        return insert;
+    }
+
+
+    // INSERT TEST 2
+    // Insert another new incident.
+    public static Map<String, String> addIncidentTest2() {
+
+        Map<String, String> insert = new LinkedHashMap<>();
+
+        insert.put("incno", "TST-INC-02");
+        insert.put("occurat", "2025-11-20 14:00:00");
+        insert.put("brgycode", "B002");
+        insert.put("brgyname", "Sample Barangay");
+        insert.put("location", "Sample Street");
+        insert.put("inctype", "PropertyDamage");
+        insert.put("summary", "Another test incident record");
+        insert.put("incstat", "Closed");
+
+        return insert;
+    }
+
+
+    // UPDATE TEST 1
+    // Update the summary and status of an incident.
+    public static Map<String, String> updateIncidentTest1() {
+
         Map<String, String> update = new LinkedHashMap<>();
-        update.put("TypeName", "Updated");
+
+        update.put("summary", "Updated test incident");
+        update.put("incstat", "Closed");
+
         return update;
-        }
+    }
 
-        public static List<QueryStructure.Statement> firearmTypeConditionTest1()
-        {
+
+    // UPDATE TEST 2
+    // Update the incident type.
+    public static Map<String, String> updateIncidentTest2() {
+
+        Map<String, String> update = new LinkedHashMap<>();
+
+        update.put("inctype", "SingleVehicle");
+
+        return update;
+    }
+
+
+    // CONDITION TEST 1
+    // Find an incident using its incident number.
+    public static List<QueryStructure.Statement> incidentConditionTest1() {
+
         return List.of(
-                new QueryStructure.Statement("TypeCode", "=", List.of("EX"))
+                new QueryStructure.Statement("incno", "=", List.of("TST-INC-01"))
         );
-        }
+    }
 
-        public static List<QueryStructure.Statement> firearmTypeConditionTest2()
-        {
+
+    // CONDITION TEST 2
+    // Find multiple incidents using their incident numbers.
+    public static List<QueryStructure.Statement> incidentConditionTest2() {
+
         return List.of(
-                new QueryStructure.Statement("TypeName", "LIKE", List.of("%Rifle%"))
+                new QueryStructure.Statement("incno", "IN",
+                        List.of("TST-INC-01", "TST-INC-02"))
         );
-        }
+    }
 
+
+    // CONDITION TEST 3
+    // Find incidents using their status.
+    public static List<QueryStructure.Statement> incidentConditionTest3() {
+
+        return List.of(
+                new QueryStructure.Statement("incstat", "=", List.of("Open"))
+        );
+    }
+
+
+    // CONDITION TEST 4
+    // Empty condition list.
+    public static List<QueryStructure.Statement> incidentConditionTest4() {
+
+        return new ArrayList<>();
+    }
 }
