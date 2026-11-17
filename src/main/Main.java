@@ -1,16 +1,7 @@
 package main;
 
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import java.util.Scanner;
-
 import model.DatabaseService;
-import model.Master;
-import model.QueryStructure;
-import model.Citation.citation;
-import testing.QueryTestData;
 
 public class Main {
 
@@ -19,9 +10,6 @@ public class Main {
     public static DatabaseService DB = new DatabaseService();
 
     public static void main(String[] args) {
-
-        int choice = 0;
-        boolean running = true;
 
         /* TOUCH ONLY IF YOU UNDERSTAND */
         System.out.println("NEED THE G03_vehincident!!!");
@@ -34,102 +22,36 @@ public class Main {
         DB.login(username, password);
         /* END */
 
-        // while (running)
-        // {
-        //     System.out.println("Vehicle Incidents and Violations");
-        //     System.out.println("[1] - Vehicle");
-        //     System.out.println("[2] - Driver");
-        //     System.out.println("[3] - Incident");
-        //     System.out.println("[4] - Citation");
+        boolean running = true;
 
-        //     if (sc.hasNextInt())
-        //     {
-        //         choice = sc.nextInt();
-        //         if (choice < 1 || choice > 4)
-        //         {
-        //             System.out.println("Invalid");
-        //             continue;
-        //         }
-        //     } else
-        //     {
-        //         System.out.println("Invalid");
-        //     }
-
-
-        //     switch (choice) {
-        //         case 1:
-        //             System.out.println("MEMBER 1 work!");
-        //             break;
-        //         case 2:
-        //             System.out.println("MEMBER 2 work!");
-        //             break;
-        //         case 3:
-        //             System.out.println("MEMBER 3 work!");
-        //             break;
-        //         case 4:
-        //             System.out.println("MEMBER 4 work!");
-        //             break;
-        //         case 5:
-        //             running = false;
-        //             break;
-            
-        //         default:
-        //             break;
-        //     }
-
-        // }
-
-        /* TEST CASE FOR INSERTING, UPDATING and DELETING */
-
-        // GET QUERY
-        QueryStructure query = QueryTestData.testCase1();
-        // QueryStructure query = QueryTestData.getQueryTest2();
-        // QueryStructure query = QueryTestData.getQueryTest3();
-
-
-
-
-        
-
-        /* FOR SEEING THE RESULT */
-        Boolean isFirst = true;
-
-        if (DB.getQuery(query))
+        while (running)
         {
-            for (Map<String, String> row : query.resultTable)
+            printMenu();
+
+            switch (readChoice())
             {
-                if (isFirst)
-                {
-                    for (String column : row.keySet())
-                    {
-                        System.out.printf("%15s | ", column);
-                    }
-
-                    System.out.println();
-                    isFirst = false;
-                }
-
-                for (String value : row.values())
-                {
-                    System.out.printf("%15s | ", value);
-                }
-
-                System.out.println();
+                case 1:
+                    System.out.println("MEMBER 1 work! (Vehicle and dispatch)");
+                    break;
+                case 2:
+                    System.out.println("MEMBER 2 work! (Driver)");
+                    break;
+                case 3:
+                    System.out.println("MEMBER 3 work! (Incident and involvement)");
+                    break;
+                case 4:
+                    System.out.println("MEMBER 4 work! (Citation and settlement)");
+                    break;
+                case 5:
+                    System.out.println("REPORTS work!");
+                    break;
+                case 0:
+                    running = false;
+                    break;
+                default:
+                    System.out.println("Invalid choice. Enter a number from the menu.");
             }
-
-            if (query.resultTable.isEmpty())
-            {
-                System.out.println("No records found.");
-            }
-
         }
-        else
-        {
-            System.out.println("ERROR");
-        }
-
-
-
 
         /* DO NOT TOUCH */
         // Closing The Connection ALWAYS
@@ -138,6 +60,31 @@ public class Main {
         } catch (Exception e)
         {
             System.out.println(e);
+        }
+    }
+
+    private static void printMenu()
+    {
+        System.out.println();
+        System.out.println("=== Vehicle Incidents and Violations ===");
+        System.out.println("[1] - Vehicle");
+        System.out.println("[2] - Driver");
+        System.out.println("[3] - Incident");
+        System.out.println("[4] - Citation");
+        System.out.println("[5] - Reports");
+        System.out.println("[0] - Exit");
+        System.out.print("Enter a number: ");
+    }
+
+    // Reads a whole line so bad input never gets stuck in the Scanner.
+    // Returns -1 when the input is not a number.
+    private static int readChoice()
+    {
+        try {
+            return Integer.parseInt(sc.nextLine().trim());
+        } catch (NumberFormatException e)
+        {
+            return -1;
         }
     }
 
