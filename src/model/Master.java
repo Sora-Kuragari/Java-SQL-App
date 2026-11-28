@@ -1,8 +1,8 @@
 package model;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
 import main.Main;
 
 public class Master {
@@ -68,26 +68,28 @@ public class Master {
 
     /**
      * Gets the data of a certain record
-     * @param key - List of condition (e.g. id = 12500001) (Identifier)
+     * @param key - Conditions identifying the record
+     *              (e.g. new QueryStructure.Statement("citno", "=", List.of("C25000001")))
      * @param table - Where it will find
-     * @return
+     * @return the first matching row (column label -> value), or an empty map when nothing matched
      */
-    public Map<String, String> getRecords (List<String> key, String table)
+    public Map<String, String> getRecords (List<QueryStructure.Statement> key, String table)
     {
-
         QueryStructure query = new QueryStructure();
 
         query.addTable(table, "", null);
 
-        for (String condition : key)
+        for (QueryStructure.Statement condition : key)
         {
             query.addCondition(table, QueryStructure.ClauseType.WHERE, "AND", condition);
         }
 
-        Main.DB.getQuery(query);
+        if (Main.DB.getQuery(query) && !query.resultTable.isEmpty())
+        {
+            return query.resultTable.get(0);
+        }
 
-        return query;
-
+        return new LinkedHashMap<>();
     }
 
 }

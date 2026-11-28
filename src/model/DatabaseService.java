@@ -13,7 +13,7 @@ public class DatabaseService {
             Class.forName("com.mysql.cj.jdbc.Driver");
             connection = this.getConnection(user, password);
         } catch (Exception e) {
-            throw new RuntimeException("Error");
+            throw new RuntimeException("Login failed: " + e, e);
         }
 
     }
@@ -324,7 +324,7 @@ public class DatabaseService {
         query.queryString = finalQuery;
 
         // For testing on MySQL Workbench
-        System.out.println(finalQuery);
+        // System.out.println(finalQuery);
 
         try (
             PreparedStatement stmt = connection.prepareStatement(finalQuery)
@@ -337,7 +337,7 @@ public class DatabaseService {
                 stmt.setString(i + 1, parameters.get(i));
             }
 
-            System.out.println(stmt.toString());
+            // System.out.println(stmt.toString());
 
             try (ResultSet results = stmt.executeQuery())
             {
