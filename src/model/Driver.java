@@ -134,7 +134,10 @@ public class Driver {
     public static String checkPhone(String value)
     {
     String error = checkText("Phone", value, MAX_PHONE);
-    if (error != null) return error;
+    if (error != null)
+    {
+        return error;
+    }
 
     if (!value.trim().matches("[0-9+\\-() ]*[0-9][0-9+\\-() ]*"))
     {
@@ -148,10 +151,22 @@ public class Driver {
     {
         String error;
 
-        if ((error = checkText("License number", licno, MAX_LICNO)) != null) return error;
-        if ((error = checkText("Full name", fullname, MAX_FULLNAME)) != null) return error;
-        if ((error = checkPhone(phone)) != null) return error;
-        if ((error = checkText("Address", address, MAX_ADDRESS)) != null) return error;
+        if ((error = checkText("License number", licno, MAX_LICNO)) != null)
+        {
+            return error;
+        }
+        if ((error = checkText("Full name", fullname, MAX_FULLNAME)) != null)
+        {
+            return error;
+        }
+        if ((error = checkPhone(phone)) != null)
+        {
+            return error;
+        }
+        if ((error = checkText("Address", address, MAX_ADDRESS)) != null)
+        {
+            return error;
+        }
 
         if (birthdt == null)
         {

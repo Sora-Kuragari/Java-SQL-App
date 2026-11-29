@@ -2,7 +2,7 @@ package model;
 
 import java.time.LocalDateTime;
 
-public class Citation extends Master {
+public class Citation {
 
     public static enum violation {
         Obstruction,
@@ -36,9 +36,8 @@ public class Citation extends Master {
 
     public Citation(String licno, String plateno, String incno, LocalDateTime issuedat, violation violtype, float fineamt, citation citstat, LocalDateTime paidat, payment paymeth, String receipt)
     {
-        super(10);
 
-        this.citno = super.generateID(citno, "Citation");
+        this.citno = null;
         this.licno = licno;
         this.plateno = plateno;
         this.issuedat = issuedat;

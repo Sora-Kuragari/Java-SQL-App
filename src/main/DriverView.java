@@ -24,6 +24,16 @@ import static main.Input.cut;
  * Only the public DatabaseService methods are used (getQuery, addRecord, updateRecord, deleteRecord).
  *
  * Search, paging and the result table are now handled by RecordSearch (see driverSearch below).
+ *
+ * SHARED HELPERS USED IN THIS FILE (other members can copy the same calls):
+ *   RecordSearch                    search, list and pick a record          (driverSearch)
+ *   Input.ask / Input.cut           read a line with /cancel, shorten text  (static imports)
+ *   Input.confirm                   yes/no before saving                    (register, correct)
+ *   Input.confirmByTyping           type the key before a delete            (deleteDriver)
+ *   Input.askPeriod                 start and end date, checked together    (runReport)
+ *   Input.askMenu                   numbered menu choice                    (runReport)
+ *   Input.askMinimum                optional whole number                   (runReport)
+ *   Input.Cancelled                 caught by the menu so /cancel goes back (menu, report)
  */
 public class DriverView {
 
@@ -242,7 +252,9 @@ public class DriverView {
             // Reuses the same table layout as the search results (rows 0 up to list.size())
             driverSearch.printTable(list, 0, list.size());
 
-            if (!confirm("Is this a different person? Register a new driver anyway?"))
+            // SHARED: Input.confirm(question) asks yes/no and returns true for yes.
+            // Here it asks the user to confirm after a similar driver was found.
+            if (!Input.confirm("Is this a different person? Register a new driver anyway?"))
             {
                 System.out.println("Nothing was saved.");
                 return;
@@ -261,7 +273,8 @@ public class DriverView {
         System.out.println("New driver:");
         showDriver(driver);
 
-        if (!confirm("Save this driver?"))
+        // SHARED: Input.confirm again. Ask it right before every save, so nothing is written by accident.
+        if (!Input.confirm("Save this driver?"))
         {
             System.out.println("Nothing was saved.");
             return;
@@ -334,7 +347,8 @@ public class DriverView {
             System.out.println("  " + change.getKey() + " -> " + change.getValue());
         }
 
-        if (!confirm("Save these changes?"))
+        // SHARED: Input.confirm, shown after the list of changes so the user sees what will be saved
+        if (!Input.confirm("Save these changes?"))
         {
             System.out.println("Nothing was saved.");
             return;
@@ -424,9 +438,9 @@ public class DriverView {
             return;
         }
 
-        String typed = ask("Type the license number " + driver.licno + " to confirm the deletion (anything else cancels): ");
-
-        if (!typed.equalsIgnoreCase(driver.licno))
+        // SHARED: Input.confirmByTyping(keyName, key) makes the user type the record's key to confirm a delete.
+        // It returns false for anything else (even just Enter), so a stray key press never deletes.
+        if (!Input.confirmByTyping("license number", driver.licno))
         {
             System.out.println("Deletion cancelled. Nothing was deleted.");
             return;
@@ -486,24 +500,14 @@ public class DriverView {
         System.out.println("=== Report 2: Driver Citation Summary ===");
         System.out.println("Type /cancel at any prompt to stop.");
 
-        // Dates (inclusive), start must not be after end
-        LocalDate start;
-        LocalDate end;
+        // SHARED: Input.askPeriod(startLabel, endLabel) asks for both dates, checks the YYYY-MM-DD format
+        // and that the start is not after the end, and asks again until the period is valid.
+        // Both days are included. The query below handles the end day with  issuedat < end + 1 day.
+        Input.Period period = Input.askPeriod("Issued from", "Issued until, whole day included");
+        LocalDate start = period.start();
+        LocalDate end = period.end();
 
-        while (true)
-        {
-            start = askDate("Issued from");
-            end = askDate("Issued until (this whole day is included)");
-
-            if (!start.isAfter(end))
-            {
-                break;
-            }
-
-            System.out.println("The start date is after the end date. Please enter the period again.");
-        }
-
-        // The labels come from the Citation enum, so they match the stored values
+        // Violation: the labels come from the Citation enum, so they match the stored values
         Citation.violation[] violations = Citation.violation.values();
 
         System.out.println("Violation (enter a number):");
@@ -513,7 +517,9 @@ public class DriverView {
         }
         System.out.println("  [" + (violations.length + 1) + "] All violations");
 
-        int v = askMenu("Enter a number: ", violations.length + 1);
+        // SHARED: Input.askMenu(prompt, max) reads a number from 1 to max. The caller prints the options.
+        // The number is mapped back to the real stored value (violations[v - 1]), never saved as the number.
+        int v = Input.askMenu("Enter a number: ", violations.length + 1);
         Citation.violation violation = (v <= violations.length) ? violations[v - 1] : null;
 
         // Status: exactly one
@@ -525,9 +531,10 @@ public class DriverView {
             System.out.println("  [" + (i + 1) + "] " + statuses[i]);
         }
 
-        Citation.citation status = statuses[askMenu("Enter a number: ", statuses.length) - 1];
+        Citation.citation status = statuses[Input.askMenu("Enter a number: ", statuses.length) - 1];
 
-        int minimum = askMinimum();
+        // SHARED: Input.askMinimum(prompt) reads an optional whole number. Blank returns 0 (= no minimum).
+        int minimum = Input.askMinimum("Minimum citations per driver (press Enter for no minimum): ");
 
         // SELECT d.licno, d.fullname, COUNT(c.citno), SUM(c.fineamt) ... GROUP BY d.licno ... ORDER BY count DESC, licno
         QueryStructure q = new QueryStructure();
@@ -640,6 +647,9 @@ public class DriverView {
     {
         return label.equals("Phone") ? Driver.checkPhone(value) : Driver.checkText(label, value, max);
     }
+
+    // [REMOVED] ask(String): now Input.ask, used through the static import at the top
+
     // Returns -1 when the input is not a number (same behaviour as Main.readChoice)
     private int readChoice()
     {
@@ -715,83 +725,7 @@ public class DriverView {
         }
     }
 
-    private LocalDate askDate(String label)
-    {
-        while (true)
-        {
-            String value = ask(label + " (YYYY-MM-DD): ");
-
-            try {
-                return Driver.parseDate(value);
-            } catch (IllegalArgumentException e)
-            {
-                System.out.println(e.getMessage() + " Please try again.");
-            }
-        }
-    }
-
-    private int askMenu(String prompt, int max)
-    {
-        while (true)
-        {
-            String value = ask(prompt);
-
-            try {
-                int choice = Integer.parseInt(value);
-
-                if (choice >= 1 && choice <= max)
-                {
-                    return choice;
-                }
-            } catch (NumberFormatException e)
-            {
-                // falls through to the message below
-            }
-
-            System.out.println("Invalid choice. Enter a number from 1 to " + max + ".");
-        }
-    }
-
-    // Blank = no minimum
-    private int askMinimum()
-    {
-        while (true)
-        {
-            String value = ask("Minimum citations per driver (press Enter for no minimum): ");
-
-            if (value.isEmpty())
-            {
-                return 0;
-            }
-
-            try {
-                int minimum = Integer.parseInt(value);
-
-                if (minimum >= 0)
-                {
-                    return minimum;
-                }
-            } catch (NumberFormatException e)
-            {
-                // falls through to the message below
-            }
-
-            System.out.println("Enter a whole number (0 or more), or press Enter for no minimum.");
-        }
-    }
-
-    private boolean confirm(String question)
-    {
-        while (true)
-        {
-            String answer = ask(question + " (yes/no): ").toLowerCase();
-
-            if (answer.equals("yes") || answer.equals("y")) return true;
-            if (answer.equals("no") || answer.equals("n")) return false;
-
-            System.out.println("Please type yes or no.");
-        }
-    }
-
+    // [MOVED to Input] askDate, askMenu, askMinimum and confirm are shared now.
+    // See the Input.xxx calls above for how they are used.
 
 }
