@@ -59,9 +59,16 @@ public final class Input {
     /** Shortens text for table columns. null becomes "". */
     public static String cut(String text, int max)
     {
-        if (text == null) return "";
+        if (text == null)
+        {
+            return "";
+        }
+        if (text.length() <= max)
+        {
+            return text;
+        }
 
-        return text.length() <= max ? text : text.substring(0, max - 2) + "..";
+        return text.substring(0, max - 2) + "..";
     }
 
     /* ------------------------------------------------------------------ */

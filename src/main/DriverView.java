@@ -111,6 +111,11 @@ public class DriverView {
         {
             return new String[] { d.licno, d.fullname, d.birthdt.toString(), d.phone, d.address };
         }
+        // Spec says license number OR name OR phone: one filter is enough
+        protected boolean oneFilterOnly()
+        {
+            return true;
+        }
     };
 
     /* ------------------------------------------------------------------ */
@@ -329,10 +334,22 @@ public class DriverView {
         // Only the columns that really changed
         Map<String, String> changes = new LinkedHashMap<>();
 
-        if (!updated.fullname.equals(current.fullname)) changes.put("fullname", updated.fullname);
-        if (!updated.birthdt.equals(current.birthdt)) changes.put("birthdt", updated.birthdt.toString());
-        if (!updated.phone.equals(current.phone)) changes.put("phone", updated.phone);
-        if (!updated.address.equals(current.address)) changes.put("address", updated.address);
+        if (!updated.fullname.equals(current.fullname))
+        {
+            changes.put("fullname", updated.fullname);
+        }
+        if (!updated.birthdt.equals(current.birthdt))
+        {
+            changes.put("birthdt", updated.birthdt.toString());
+        }
+        if (!updated.phone.equals(current.phone))
+        {
+            changes.put("phone", updated.phone);
+        }
+        if (!updated.address.equals(current.address))
+        {
+            changes.put("address", updated.address);
+        }
 
         if (changes.isEmpty())
         {
@@ -520,7 +537,12 @@ public class DriverView {
         // SHARED: Input.askMenu(prompt, max) reads a number from 1 to max. The caller prints the options.
         // The number is mapped back to the real stored value (violations[v - 1]), never saved as the number.
         int v = Input.askMenu("Enter a number: ", violations.length + 1);
-        Citation.violation violation = (v <= violations.length) ? violations[v - 1] : null;
+        Citation.violation violation = null;
+
+        if (v <= violations.length)
+        {
+            violation = violations[v - 1];
+        }
 
         // Status: exactly one
         Citation.citation[] statuses = Citation.citation.values();
@@ -571,13 +593,27 @@ public class DriverView {
 
         boolean ok = db.getQuery(q);
 
+        String violationText = "All violations";
+        if (violation != null)
+        {
+            violationText = violation.name();
+        }
+
+        String minimumText = "none";
+        String minimumNote = "";
+        if (minimum > 0)
+        {
+            minimumText = String.valueOf(minimum);
+            minimumNote = " and minimum";
+        }
+
         // Header: the selected filters and what the amount means
         System.out.println();
         System.out.println("=== Report 2: Driver Citation Summary ===");
         System.out.println("Issued              : " + start + " to " + end + " (both days included)");
-        System.out.println("Violation           : " + (violation == null ? "All violations" : violation.name()));
+        System.out.println("Violation           : " + violationText);
         System.out.println("Status              : " + status.name());
-        System.out.println("Minimum citations   : " + (minimum > 0 ? String.valueOf(minimum) : "none"));
+        System.out.println("Minimum citations   : " + minimumText);
         System.out.println("Amount means        : " + amountMeaning(status));
         System.out.println("Note                : statuses are the CURRENT stored statuses, not the statuses at the end of the period.");
         System.out.println();
@@ -592,7 +628,7 @@ public class DriverView {
         {
             System.out.println("No drivers match these filters.");
             System.out.println("This only means no citations were found for exactly this period, violation and status"
-                    + (minimum > 0 ? " and minimum" : "") + ". It says nothing about other filters.");
+                    + minimumNote + ". It says nothing about other filters.");
             return;
         }
 
@@ -645,7 +681,12 @@ public class DriverView {
     // Phone has its own format check; every other field only needs the required/length check
     private String fieldError(String label, String value, int max)
     {
-        return label.equals("Phone") ? Driver.checkPhone(value) : Driver.checkText(label, value, max);
+        if (label.equals("Phone"))
+        {
+            return Driver.checkPhone(value);
+        }
+
+        return Driver.checkText(label, value, max);
     }
 
     // [REMOVED] ask(String): now Input.ask, used through the static import at the top
@@ -705,9 +746,12 @@ public class DriverView {
     {
         while (true)
         {
-            String prompt = (current == null)
-                    ? "Birth date (YYYY-MM-DD): "
-                    : "Birth date (YYYY-MM-DD) [" + current + "]: ";
+            String prompt = "Birth date (YYYY-MM-DD) [" + current + "]: ";
+
+            if (current == null)
+            {
+                prompt = "Birth date (YYYY-MM-DD): ";
+            }
 
             String value = ask(prompt);
 

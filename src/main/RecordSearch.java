@@ -131,10 +131,19 @@ public abstract class RecordSearch<T> {
      */
     public record Filter(String label, String column, Kind kind, Supplier<List<Option>> options) {
 
-        /** Old 3-argument form: true = EXACT, false = LIKE. Keeps DriverView unchanged. */
         public Filter(String label, String column, boolean exact)
         {
-            this(label, column, exact ? Kind.EXACT : Kind.LIKE, () -> List.of());
+            this(label, column, kindOf(exact), () -> List.of());
+        }
+
+        private static Kind kindOf(boolean exact)
+        {
+            if (exact)
+            {
+                return Kind.EXACT;
+            }
+
+            return Kind.LIKE;
         }
 
         public static Filter exact(String label, String column)
@@ -219,6 +228,16 @@ public abstract class RecordSearch<T> {
         return "That only means no saved record matches these filters. Check the spelling or remove a filter.";
     }
 
+    /**
+     * true = the user fills in ONE filter only. Asking stops at the first filter that is not blank,
+     * and the remaining filters are skipped.
+     * false (default) = every filter is asked and they are combined.
+     */
+    protected boolean oneFilterOnly()
+    {
+        return false;
+    }
+
     /* ------------------------------------------------------------------ */
     /* HELPERS FOR SUBCLASSES                                             */
     /* ------------------------------------------------------------------ */
@@ -268,7 +287,12 @@ public abstract class RecordSearch<T> {
     {
         String v = row.get(key);
 
-        return (v == null || v.trim().isEmpty()) ? "-" : v;
+        if (v == null || v.trim().isEmpty())
+        {
+            return "-";
+        }
+
+        return v;
     }
 
     /* ------------------------------------------------------------------ */
@@ -302,7 +326,10 @@ public abstract class RecordSearch<T> {
         {
             String v = values.get(i);
 
-            if (v == null || v.trim().isEmpty()) continue;
+            if (v == null || v.trim().isEmpty())
+            {
+                continue;
+            }
 
             Filter f = fs.get(i);
             Statement condition;
@@ -326,7 +353,10 @@ public abstract class RecordSearch<T> {
             q.addCondition(null, ClauseType.WHERE, "AND", condition);
         }
 
-        if (!Main.DB.getQuery(q)) return null;
+        if (!Main.DB.getQuery(q))
+        {
+            return null;
+        }
 
         List<T> result = new ArrayList<>();
 
@@ -347,7 +377,13 @@ public abstract class RecordSearch<T> {
     {
         System.out.println();
         System.out.println("=== " + heading + " ===");
-        System.out.println("Leave a filter blank to skip it (all blank = everything). Type /cancel to stop.");
+        if (oneFilterOnly())
+        {
+            System.out.println("Fill in ONE filter (press Enter to skip to the next one). All blank = everything. Type /cancel to stop.");
+        } else
+        {
+            System.out.println("Leave a filter blank to skip it (all blank = everything). Type /cancel to stop.");
+        }
 
         List<Filter> fs = filters();
         List<String> values = askFilters(fs);
@@ -399,6 +435,12 @@ public abstract class RecordSearch<T> {
                 default:
                     values[i] = Input.ask(f.label() + ": ");
             }
+            // stop asking as soon as one filter has a value
+            if (oneFilterOnly() && !values[i].isEmpty())
+            {
+                for (int j = i + 1; j < values.length; j++) values[j] = "";
+                break;
+            }
 
             // A period must not end before it starts: ask the start date again
             if (f.kind() == Kind.DATE_TO && i > 0)
@@ -439,7 +481,12 @@ public abstract class RecordSearch<T> {
         for (int i = 0; i < options.size(); i++)
         {
             Option o = options.get(i);
-            String shown = o.label().equals(o.value()) ? o.label() : o.label() + " (" + o.value() + ")";
+            String shown = o.label() + " (" + o.value() + ")";
+
+            if (o.label().equals(o.value()))
+            {
+                shown = o.label();
+            }
 
             System.out.println("  [" + (i + 1) + "] " + shown);
         }
@@ -450,7 +497,10 @@ public abstract class RecordSearch<T> {
         {
             String in = Input.ask("Enter a number (press Enter or 0 for any): ");
 
-            if (in.isEmpty() || in.equals("0")) return "";
+            if (in.isEmpty() || in.equals("0"))
+            {
+                return "";
+            }
 
             try {
                 int n = Integer.parseInt(in);
@@ -475,7 +525,10 @@ public abstract class RecordSearch<T> {
         {
             String in = Input.ask(f.label() + ": ");
 
-            if (in.isEmpty()) return "";
+            if (in.isEmpty())
+            {
+                return "";
+            }
 
             try {
                 return Input.parseDate(in).toString();
@@ -503,7 +556,10 @@ public abstract class RecordSearch<T> {
 
             if (in.equals("n"))
             {
-                if (page < pages - 1) page++;
+                if (page < pages - 1)
+                {
+                    page++;
+                }
                 else System.out.println("This is the last page.");
             } else if (in.equals("p"))
             {
@@ -517,7 +573,10 @@ public abstract class RecordSearch<T> {
                 try {
                     int row = Integer.parseInt(in);
 
-                    if (row >= 1 && row <= list.size()) return list.get(row - 1);
+                    if (row >= 1 && row <= list.size())
+                    {
+                        return list.get(row - 1);
+                    }
                 } catch (NumberFormatException e)
                 {
                     // falls through to the message below
@@ -583,7 +642,10 @@ public abstract class RecordSearch<T> {
         {
             String v = values.get(i);
 
-            if (v == null || v.isEmpty()) continue;
+            if (v == null || v.isEmpty())
+            {
+                continue;
+            }
 
             Filter f = fs.get(i);
             String name = f.label().replaceAll("\\s*\\(.*$", "");
@@ -601,7 +663,11 @@ public abstract class RecordSearch<T> {
                     parts.add(name + " = " + v);
             }
         }
+        if (parts.isEmpty())
+        {
+            return "(no filters)";
+        }
 
-        return parts.isEmpty() ? "(no filters)" : String.join(", ", parts);
+        return String.join(", ", parts);
     }
 }
