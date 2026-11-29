@@ -22,6 +22,7 @@ public class Main {
         DB.login(username, password);
         /* END */
 
+        DriverView driverView = new DriverView();  
         boolean running = true;
 
         while (running)
@@ -34,7 +35,7 @@ public class Main {
                     System.out.println("MEMBER 1 work! (Vehicle and dispatch)");
                     break;
                 case 2:
-                    System.out.println("MEMBER 2 work! (Driver)");
+                    driverView.menu();  
                     break;
                 case 3:
                     System.out.println("MEMBER 3 work! (Incident and involvement)");
