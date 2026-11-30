@@ -3,12 +3,14 @@ package main;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 
 import main.RecordSearch;
 import model.Citation;
+import model.Driver;
 import model.QueryStructure;
 import model.QueryStructure.JoinType;
 
@@ -17,110 +19,6 @@ public class CitationView{
     static Scanner sc = new Scanner(System.in);
 
     List<Citation> citationList = new ArrayList<>();
-
-    
-
-    public static void createCitation()
-    {
-        List<String> choices;
-        int numTemp;
-
-        String licno;
-        String plateno;
-        Citation.violation violtype;
-        String incno;
-
-        while (true)
-        {
-
-            // licno
-            choices = showKeys("licno", List.of("fullname"), "drivers");
-            System.out.print("License Number (Enter licno code [Case-Sensitive]): ");
-
-            licno = sc.nextLine();
-
-            if (!choices.contains(licno))
-            {
-                System.out.println("Invalid licno.");
-                break;
-            } 
-
-
-
-
-            // plateno
-            choices = showKeys("plateno", List.of("make", "model"), "vehicles");
-            System.out.print("Plate Number (Enter plateno code [Case-Sensitive]): ");
-
-            plateno = sc.nextLine();
-
-            if (!choices.contains(plateno))
-            {
-                System.out.println("Invalid plateno.");
-                break;
-            } 
-
-
-
-            // violtype
-            System.out.println("[Violation Type]");
-            System.out.println("[1] - Obstruction \n[2] - IllegalParking \n[3] - SignDisregard");
-            System.out.print("Violation Type (Enter number): ");
-
-            if (sc.hasNextInt())
-            {
-                numTemp = sc.nextInt();
-            } else
-            {
-                System.out.println("Invalid Input");
-                break;
-            }
-
-            switch (numTemp) {
-                case 1:
-                    violtype = Citation.violation.Obstruction;
-                    break;
-                case 2:
-                    violtype = Citation.violation.IllegalParking;
-                    break;
-                case 3:
-                    violtype = Citation.violation.SignDisregard;
-                    break;
-            
-                default:
-                    break;
-            }
-
-
-
-
-            
-            // incno
-            choices = showKeys("incno", List.of("summary"), "incidents");
-            System.out.print("Incident Number (leave blank if none): ");
-
-            incno = sc.nextLine();
-
-            if (!choices.contains(incno) || !incno.isEmpty())
-            {
-                System.out.println("Invalid incno");
-                break;
-            }
-
-
-            /* Automatic */
-            // issuedat, fineamt
-            
-
-
-            break;
-
-        }
-
-
-        
-
-    }
 
     public void CitationMenu()
     {
@@ -145,7 +43,11 @@ public class CitationView{
 
                 switch (choice) {
                     case 1:
-
+                        Citation cita = createCitation();
+                        if (cita != null)
+                        {
+                            displayCitation(cita);
+                        }
                         break;
                     case 2:
                         Map<String, String> data = Citation.searchList.find("Search / list citations");
@@ -174,6 +76,155 @@ public class CitationView{
             }
 
         }
+    }
+
+    public Citation createCitation()
+    {
+        Map<String, String> citation = new HashMap<>();
+        System.out.println("=[ Creating new Citation ]=");
+
+        Driver driver = Citation.driverSearch.find("Search / list drivers");
+
+        if (driver != null)
+        {
+            citation.put("licno", driver.licno);
+
+            Map<String, String> plate = Citation.vehicleSearch.find("Search / list vehicle");
+
+            if (plate != null)
+            {
+                citation.put("plateno", plate.get("plateno"));
+
+                List<Map<String, String>> list = Citation.involvementSearch.query(
+                    List.of(citation.get("plateno"), citation.get("licno"))
+                );
+
+                if (list.isEmpty())
+                {
+                    System.out.println("Skipping incident selection (License and Plate does not match to any incident)");
+                } else
+                {
+                    System.out.println("=[ Incident Number ]=");
+                    Map<String, String> incident = Citation.involvementSearch.select(list);
+    
+                    citation.put("incno", incident.get("incno"));
+                }
+
+                System.out.println("=[ Choose Violation Type ]=");
+                System.out.println("[1] - Obstruction");
+                System.out.println("[2] - IllegalParking");
+                System.out.println("[3] - SignDisregard");
+                System.out.println("=========================================");
+                System.out.print("Enter your choice: ");
+
+                int viol = getChoice();
+                Citation.violation violation = null;
+
+                switch (viol) {
+                    case 1:
+                        violation = Citation.violation.Obstruction;
+                        break;
+                    case 2: 
+                        violation = Citation.violation.IllegalParking;
+                        break;
+                    case 3:
+                        violation = Citation.violation.SignDisregard;
+                        break;
+                
+                    default:
+                        System.out.println("Invalid Input.");
+                        break;
+                }
+
+                if (violation != null)
+                {
+
+                    citation.put("violtype", violation.toString());
+
+                    QueryStructure query = new QueryStructure();
+                    query.addSelect("name");
+                    query.addSelect("amnt");
+                    query.addTable("violtype", "", null);
+
+                    Main.DB.getQuery(query);
+
+                    float fine = 0;
+
+                    for (Map<String, String> data : query.resultTable)
+                    {
+                        if (data.containsValue(violation.toString()))
+                        {
+                            fine = Float.parseFloat(data.get("amnt"));
+                            break;
+                        }
+                    }
+
+                    citation.put("fineamt", Float.toString(fine));
+
+                    String issue = timeNow();
+                    citation.put("issuedat", issue);
+
+                    String citat = "Pending";
+                    citation.put("citstat", citat);
+
+                    String citn = Citation.generateID("citno", "citations");
+                    citation.put("citno", citn);
+
+                    /* SHOW */
+                    System.out.println();
+                    System.out.println("=========================================");
+                    System.out.println("=[          Creating Citation          ]=");
+                    System.out.println("=========================================");
+                    System.out.printf("%10s %-30s\n", "citno:", citation.get("citno"));
+                    System.out.printf("%10s %-30s\n", "licno:", citation.get("licno"));
+                    System.out.printf("%10s %-30s\n", "plateno:", citation.get("plateno"));
+                    System.out.printf("%10s %-30s\n", "incno:", citation.get("incno"));
+                    System.out.printf("%10s %-30s\n", "issuedat:", citation.get("issuedat"));
+                    System.out.printf("%10s %-30s\n", "violtype:", citation.get("violtype"));
+                    System.out.printf("%10s %-30s\n", "citstat:", citation.get("citstat"));
+                    System.out.printf("%10s %-30s\n", "fineamt:", citation.get("fineamt"));
+                    System.out.printf("%10s %-30s\n", "paidat:", citation.get("paidat"));
+                    System.out.printf("%10s %-30s\n", "paymeth:", citation.get("paymeth"));
+                    System.out.printf("%10s %-30s\n", "receipt:", citation.get("receipt"));
+                    System.out.println("=========================================");
+                    System.out.println("Are you sure?");
+                    System.out.println("[1] - Yes");
+                    System.out.println("[2] - No");
+                    System.out.println("=========================================");
+                    System.out.print("Enter your choice: ");
+                    
+                    int choice = getChoice();
+                    
+                    if (choice == 1)
+                    {
+                        Main.DB.addRecord("citations", citation);
+
+                        System.out.println("\n\nSuccessfully created a new Citation\n");
+
+                        return new Citation(citation);
+                    } else
+                    {
+                        System.out.println("Cancelling...");
+                    }
+
+                } else
+                {
+                    System.out.println("Violation Type cannot be empty.");
+                }
+
+
+            } else
+            {
+                System.out.println("Plate Number cannot be empty.");
+            }
+
+        } else
+        {
+            System.out.println("License Number cannot be empty.");
+        }
+
+        return null;
+
     }
 
     
@@ -217,7 +268,10 @@ public class CitationView{
                         editCitation(citation);
                         break;
                     case 2:
-                        deleteCitation(citation);
+                        if (deleteCitation(citation))
+                        {
+                            out = true;
+                        }
                         break;
                     case 3:
                         voidCitation(citation);
@@ -269,25 +323,203 @@ public class CitationView{
                 System.out.print("Enter your choice: ");
     
                 choice = getChoice();
+
+                System.out.print("\n=========================================\n");
     
                 switch (choice) {
                     case 1:
-                        
+                        Driver driver = Citation.driverSearch.find("Search / list drivers");
+                        if (driver != null)
+                        {
+                            if (citation.incno == null)
+                            {
+                                citation.licno = driver.licno;
+                                Main.DB.updateRecord("citations", Map.of("licno", citation.licno), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+                                System.out.println("=[ Successfully Changes ]=");
+                            } else
+                            {
+                                if (checkIncident(citation.incno, citation.plateno, driver.licno))
+                                {
+                                    citation.licno = driver.licno;
+                                    Main.DB.updateRecord("citations", Map.of("licno", citation.licno), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+
+                                    System.out.println("=[ Successfully Changes ]=");
+
+                                } else
+                                {
+                                    System.out.println("License number did not matched the incident.");
+                                }
+                            }
+                        }
                         break;
                     case 2:
-                        
+                        Map<String, String> vehicle = Citation.vehicleSearch.find("Search / list drivers");
+                        if (vehicle != null)
+                        {
+                            if (citation.incno == null)
+                            {
+                                citation.plateno = vehicle.get("plateno");
+                                Main.DB.updateRecord("citations", Map.of("plateno", citation.plateno), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+                                System.out.println("=[ Successfully Changes ]=");
+                            } else
+                            {
+                                if (checkIncident(citation.incno, vehicle.get("plateno"), citation.licno))
+                                {
+                                    citation.plateno = vehicle.get("plateno");
+                                    Main.DB.updateRecord("citations", Map.of("plateno", citation.plateno), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+                                    System.out.println("=[ Successfully Changes ]=");
+                                } else
+                                {
+                                    System.out.println("Plate number did not matched the incident.");
+                                }
+                            }
+                        }
                         break;
                     case 3:
+                        System.out.print("Enter date (yyyy-MM-dd): ");
+                        String date = sc.nextLine();
                         
+                        if (date.matches("\\d{4}-\\d{2}-\\d{2}") ) {
+                            System.out.print("Enter time (HH:mm:ss) (24-hour format): ");
+                            String time = sc.nextLine();
+                            if (time.matches("\\d{2}:\\d{2}:\\d{2}"))
+                            {
+                                String dateTime1 = date + " " + time;
+
+                                String[] dateSlice1 = date.split("-");
+                                String[] timeSlice1 = time.split(":");
+
+                                if (Integer.parseInt(timeSlice1[0]) <= 23 && Integer.parseInt(timeSlice1[2]) <= 59 && Integer.parseInt(timeSlice1[2]) <= 59)
+                                {
+                                    LocalDateTime dateTime11 = LocalDateTime.of(
+                                        Integer.parseInt(dateSlice1[0]), Integer.parseInt(dateSlice1[1]), Integer.parseInt(dateSlice1[2]), Integer.parseInt(timeSlice1[0]), Integer.parseInt(timeSlice1[1]), Integer.parseInt(timeSlice1[2])
+                                    );
+
+                                    if (dateTime11.isBefore(LocalDateTime.now()))
+                                    {
+
+                                        if (citation.incno != null)
+                                        {
+                                            String dateTime2 = getIncTime(citation.incno);
+                                            String[] dateTimeSlice2 = dateTime2.split(" ");
+
+                                            String[] dateSlice2 = dateTimeSlice2[0].split("-");
+                                            String[] timeSlice2 = dateTimeSlice2[1].split(":");
+
+                                            if (Integer.parseInt(timeSlice2[0]) <= 23 && Integer.parseInt(timeSlice2[2]) <= 59 && Integer.parseInt(timeSlice2[2]) <= 59)
+                                            {
+
+                                                LocalDateTime dateTime22 = LocalDateTime.of(
+                                                    Integer.parseInt(dateSlice2[0]), Integer.parseInt(dateSlice2[1]), Integer.parseInt(dateSlice2[2]), Integer.parseInt(timeSlice2[0]), Integer.parseInt(timeSlice2[1]), Integer.parseInt(timeSlice2[2])
+                                                );
+
+                                                if (dateTime11.isAfter(dateTime22))
+                                                {
+
+                                                    citation.issuedat = dateTime1;
+
+                                                    Main.DB.updateRecord("citations", Map.of("issuedat", citation.issuedat), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+                                                    System.out.println("=[ Successfully Changes ]=");
+                                                } else
+                                                {
+                                                    System.out.println("Date cannot be earlier than the incident.");
+
+                                                }
+                                            } else
+                                            {
+                                                System.out.println("Invalid format!");
+                                            }
+
+                                        } else
+                                        {
+                                            citation.issuedat = dateTime1;
+
+                                            Main.DB.updateRecord("citations", Map.of("issuedat", citation.issuedat), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+                                            System.out.println("=[ Successfully Changes ]=");
+                                        }
+
+                                    } else
+                                    {
+                                        System.out.println("Date cannot be in the future");
+                                    }
+                                } else
+                                {
+                                    System.out.println("Invalid format!");
+                                }
+                            } else {
+                                System.out.println("Invalid format!");
+                            }
+                        } else {
+                            System.out.println("Invalid format!");
+                        }
                         break;
                     case 4:
-                        
+                        Map<String, String> incident = Citation.incidentSearch.find("Search / list incidents");
+                        if (incident != null)
+                        {
+                            if (checkIncident(incident.get("incno"), citation.plateno, citation.licno))
+                            {
+                                citation.incno = incident.get("incno");
+                                Main.DB.updateRecord("citations", Map.of("incno", citation.incno), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+                                System.out.println("=[ Successfully Changes ]=");
+                            } else
+                            {
+                                System.out.println("Incident number did not matched the incident.");
+                            }
+                        }
                         break;
                     case 5:
+                        System.out.println("=[ Choose Violation Type ]=");
+                        System.out.println("[1] - Obstruction");
+                        System.out.println("[2] - IllegalParking");
+                        System.out.println("[3] - SignDisregard");
+                        System.out.println("[4] - Cancel");
+                        System.out.println("=========================================");
+                        System.out.print("Enter your choice: ");
+
+                        int viol = getChoice();
                         
+                        switch (viol) {
+                            case 1:
+                                citation.violtype = Citation.violation.Obstruction;
+                                Main.DB.updateRecord("citations", Map.of("violtype", citation.violtype.toString()), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+                                System.out.println("=[ Successfully Changes ]=");
+                                break;
+                            case 2:
+                                citation.violtype = Citation.violation.IllegalParking;
+                                Main.DB.updateRecord("citations", Map.of("violtype", citation.violtype.toString()), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+                                System.out.println("=[ Successfully Changes ]=");
+                                break;
+                            case 3:
+                                citation.violtype = Citation.violation.SignDisregard;
+                                Main.DB.updateRecord("citations", Map.of("violtype", citation.violtype.toString()), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+                                System.out.println("=[ Successfully Changes ]=");
+                                break;
+                            case 4:
+                                break;
+                            default:
+                                System.out.println("Invalid Input");
+                                break;
+                        }
+
                         break;
                     case 6:
-                        
+                        System.out.print("Enter new Fine Amount: ");
+
+                        if (sc.hasNextFloat())
+                        {
+                            float fine = sc.nextFloat();
+
+                            citation.fineamt = fine;
+
+                            Main.DB.updateRecord("citations", Map.of("fineamt", Float.toString(citation.fineamt)), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+                            System.out.println("=[ Successfully Changes ]=");
+
+                        } else
+                        {
+                            System.out.println("Invalid Input.");
+                        }
+
                         break;
                     case 7:
                         out = true;
@@ -307,7 +539,7 @@ public class CitationView{
 
     }
 
-    public void deleteCitation(Citation citation)
+    public Boolean deleteCitation(Citation citation)
     {
 
         int choice;
@@ -350,8 +582,9 @@ public class CitationView{
 
                 if (confirmation.equals(citation.citno))
                 {
-
                     Main.DB.deleteRecord("citations", List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+                    System.out.println("Citation has been deleted permanently");
+                    return true;
 
                 } else
                 {
@@ -367,6 +600,8 @@ public class CitationView{
         {
             System.out.printf("Cannot delete %s Citations\n", citation.citstat);
         }
+
+        return false;
 
     }
 
@@ -445,7 +680,6 @@ public class CitationView{
 
             if (choice == 1 || choice == 2)
             {
-                citation.fineamt = 0;
                 
                 if (choice == 1)
                 {
@@ -457,10 +691,10 @@ public class CitationView{
 
                 citation.citstat = Citation.status.Paid;
                 citation.paidat = timeNow();
-                citation.receipt = citation.generateID("receipt", "citation");
+                citation.receipt = Citation.generateID("receipt", "citations");
 
-                Main.DB.updateRecord("citations", Map.of("fineamt", "0", "paymeth", citation.paymeth.toString(),"paidat", citation.paidat, "citstat", "Paid", "receipt", citation.receipt), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
-
+                Main.DB.updateRecord("citations", Map.of("paymeth", citation.paymeth.toString(),"paidat", citation.paidat, "citstat", "Paid", "receipt", citation.receipt), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+                System.out.println("Payment Recorded Successfully\n");
             }
 
         } else
@@ -478,9 +712,9 @@ public class CitationView{
     {
         QueryStructure query = new QueryStructure();
 
-        query.addSelect(licno);
-        query.addSelect(plateno);
-        query.addSelect(licno);
+        query.addSelect("incno");
+        query.addSelect("plateno");
+        query.addSelect("licno");
 
         query.addTable("involvement", "", null);
 
@@ -595,7 +829,10 @@ public class CitationView{
     {
         if (sc.hasNextInt())
         {
-            return sc.nextInt();
+            int choice = sc.nextInt();
+            sc.nextLine();
+
+            return choice;
         } else
         {
             return 0;
@@ -609,6 +846,31 @@ public class CitationView{
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
         return now.format(formatter);
+    }
+
+
+    public String getIncTime(String incno)
+    {
+
+        QueryStructure query = new QueryStructure();
+
+        query.addSelect("occurat");
+        query.addTable("incidents", "", null);
+
+        query.addCondition("incidents", QueryStructure.ClauseType.WHERE, "AND", new QueryStructure.Statement("incno", "=", List.of(incno)));
+
+        Main.DB.getQuery(query);
+
+        String dateTime = null;
+
+        for (Map<String, String> data : query.resultTable)
+        {
+            dateTime = data.get("occurat");
+            break;
+        }
+
+        return dateTime;
+
     }
 
 }

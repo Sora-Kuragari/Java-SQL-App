@@ -62,9 +62,6 @@ public class QueryStructure
         if (!selectColumn.contains(statement))
         {
             selectColumn.add(statement);
-        } else
-        {
-            System.out.println("The statement is already added");
         }
     }
 
@@ -81,9 +78,6 @@ public class QueryStructure
         if (!fromTable.contains(table))
         {
             fromTable.add(table);
-        } else
-        {
-            System.out.println("The table is already added");
         }
     }
 
@@ -101,9 +95,6 @@ public class QueryStructure
         if (!whereCondition.contains(conditions))
         {
             whereCondition.add(conditions);
-        } else
-        {
-            System.out.println("The Condition is already added");
         }
     }
 
@@ -116,9 +107,6 @@ public class QueryStructure
         if (!groupColumn.contains(group))
         {
             groupColumn.add(group);
-        } else
-        {
-            System.out.println("The Group is already added");
         }
     }
 
@@ -134,9 +122,6 @@ public class QueryStructure
         if (!orderTable.contains(order))
         {
             orderTable.add(order);
-        } else
-        {
-            System.out.println("The Order is already added");
         }
     }
 

@@ -29,12 +29,6 @@ public class Citation {
         Electronic
     }
 
-    public static Map<violation, Double> fine = Map.of(
-        violation.Obstruction, 500.0,
-        violation.IllegalParking, 700.0,
-        violation.SignDisregard, 1000.0
-    );
-
     public static Scanner sc = new Scanner(System.in);
 
 
@@ -111,157 +105,14 @@ public class Citation {
 
     }
 
-    public static boolean createCitation()
-    {
-        /*
-        NN: citno, licno, plateno, issuedat, violtype, fineamt, citstat (have default)
-        UQ: receipt
-        */
-
-        String input;
-
-        Citation citation = new Citation();
-
-        citation.citno = citation.generateID(citation.citno, "Citation");
-
-        System.out.print("License number: ");
-        input = sc.nextLine();
-
-        // Licno Validation
-        while (true)
-        {
-            QueryStructure cond = new QueryStructure();
-
-            cond.addSelect("licno");
-            cond.addTable("drivers", "", null);
-            cond.addCondition("drivers", QueryStructure.ClauseType.WHERE, null, new QueryStructure.Statement("licno", "=", List.of(input)));
-
-            Main.DB.getQuery(cond);
-
-            if (cond.resultTable.isEmpty())
-            {
-                return false;
-            }
-
-            for (Map<String, String> row : cond.resultTable)
-            {
-                citation.licno = row.get("licno");
-                if (citation.licno == null)
-                {
-                    return false;
-                }
-                break;
-            }
-
-            break;
-        }
-
-        System.out.print("Plate number: ");
-        input = sc.nextLine();
-
-        // Plateno Validation
-        while (true)
-        {
-            QueryStructure cond = new QueryStructure();
-
-            cond.addSelect("plateno");
-            cond.addTable("vehicles", "", null);
-            cond.addCondition("vehicles", QueryStructure.ClauseType.WHERE, null, new QueryStructure.Statement("plateno", "=", List.of(input)));
-
-            Main.DB.getQuery(cond);
-
-            if (cond.resultTable.isEmpty())
-            {
-                return false;
-            }
-
-            for (Map<String, String> row : cond.resultTable)
-            {
-                citation.licno = row.get("plateno");
-                if (citation.licno == null)
-                {
-                    return false;
-                }
-                break;
-            }
-
-            break;
-        }
-
-        // Violation Type and Fine Amount
-        System.out.print("Violation (Obstruction, IllegalParking, SignDisregard): ");
-        input = sc.nextLine();
-
-        for (Citation.violation vio : Citation.violation.values())
-        {
-            if (input.equalsIgnoreCase(vio.name()))
-            {
-                citation.violtype = vio;
-                break;
-            }
-        }
-
-        if (citation.violtype == null)
-        {
-            return false;
-        }
-
-        citation.fineamt = Citation.fine.get(citation.violtype);
-
-
-        System.out.print("Plate number (leave blank if none): ");
-        input = sc.nextLine();
-
-        // Incno Validation
-        if (input.isBlank())
-        {
-            while (true)
-            {
-                QueryStructure cond = new QueryStructure();
-
-                cond.addSelect("incno");
-                cond.addTable("vehicles", "", null);
-                cond.addCondition("vehicles", QueryStructure.ClauseType.WHERE, null, new QueryStructure.Statement("incno", "=", List.of(input)));
-
-                Main.DB.getQuery(cond);
-
-                if (cond.resultTable.isEmpty())
-                {
-                    return false;
-                }
-
-                for (Map<String, String> row : cond.resultTable)
-                {
-                    citation.licno = row.get("incno");
-                    if (citation.licno == null)
-                    {
-                        return false;
-                    }
-                    break;
-                }
-
-                break;
-            }
-        }
-
-        // citstat
-        citation.citstat = Citation.status.Pending;
-
-        // issuedat
-        citation.issuedat = LocalDateTime.now();
-
-        return true;
-
-    }
-
-    public String generateID(String id, String table)
+    public static String generateID(String id, String table)
     {
         String newString = "";
 
         QueryStructure query = new QueryStructure();
 
+        query.addSelect(id);
         query.addTable(table, "", null);
-
         query.addOrder(id, "DESC");
 
         if (Main.DB.getQuery(query))
@@ -270,8 +121,6 @@ public class Citation {
             {
                 for (String value : data.values())
                 {
-                    System.out.println(value + " | ");
-
                     char[] charArray = value.toCharArray();
 
                     for (int i = charArray.length - 1; i > 0; i--)
@@ -287,8 +136,6 @@ public class Citation {
                     }
 
                     newString = new String(charArray);
-
-                    System.out.println(newString);
 
                     break;
                 }
@@ -518,6 +365,55 @@ public class Citation {
         protected String[] cells(Map<String, String> r)
         {
             return new String[] { cell(r,"plateno"), cell(r,"make"), cell(r,"model"), cell(r,"vehclass"), cell(r,"ownname") };
+        }
+
+        protected boolean oneFilterOnly()
+        {
+            return true;
+        }
+    };
+
+    public static RecordSearch<Map<String, String>> involvementSearch = new RecordSearch<>()
+    {
+
+        protected String title()
+        {
+            return "involvement";
+        }
+
+        protected List<Filter> filters()
+        {
+            return List.of(
+                // new Filter("Incident Number (the complete number)", "i.plateno", true),
+                new Filter("Plate Number (the complete number)", "i.plateno", true),
+                new Filter("License Number (the complete number)", "i.licno", true)
+            );
+        }
+
+        protected void configure(QueryStructure q)
+        {
+            q.addSelect("i.*");
+            
+            q.addTable("involvement", "i", JoinType.JOIN);
+
+            q.addOrder("i.incno", "ASC");
+            q.addOrder("i.plateno", "ASC");
+            q.addOrder("i.licno", "ASC");
+        }
+
+        protected Map<String, String> fromRow(Map<String, String> row)
+        {
+            return row;
+        }
+
+        protected String[] headers()
+        {
+            return new String[] { "Incident Number", "Plate Number", "License Number", "Role", "Remarks", "Dispatch Number"};
+        }
+
+        protected String[] cells(Map<String, String> r)
+        {
+            return new String[] { cell(r,"incno"), cell(r,"plateno"), cell(r,"licno"), cell(r,"role"), cell(r,"remarks"), cell(r,"dispno") };
         }
 
         protected boolean oneFilterOnly()

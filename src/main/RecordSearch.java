@@ -539,7 +539,7 @@ public abstract class RecordSearch<T> {
         }
     }
 
-    private T select(List<T> list)
+    public T select(List<T> list)
     {
         int pages = (list.size() + 14) / 15;
         int page = 0;
