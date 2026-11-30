@@ -654,5 +654,146 @@ public class DatabaseService {
         return true;
     }
 
+    /**
+     * starts a database transaction (turns off auto-commit).
+     * it pairs every call with commit() or rollback().
+     */
+    public boolean beginTransaction()
+    {
+        try
+        {
+            connection.setAutoCommit(false);
+            return true;
+        } catch (SQLException e)
+        {
+            System.out.println("ERROR: " + e);
+            return false;
+        }
+    }
+
+    /**
+     * commits the current transaction and restores auto-commit.
+     */
+    public boolean commit()
+    {
+        try
+        {
+            connection.commit();
+            return true;
+        } catch (SQLException e)
+        {
+            System.out.println("ERROR: " + e);
+            return false;
+        } finally
+        {
+            restoreAutoCommit();
+        }
+    }
+
+    /**
+     * rolls back the current transaction and restores auto-commit.
+     */
+    public void rollback()
+    {
+        try
+        {
+            connection.rollback();
+        } catch (SQLException e)
+        {
+            System.out.println("ERROR: " + e);
+        } finally
+        {
+            restoreAutoCommit();
+        }
+    }
+
+    private void restoreAutoCommit()
+    {
+        try
+        {
+            connection.setAutoCommit(true);
+        } catch (SQLException e)
+        {
+            System.out.println("ERROR: " + e);
+        }
+    }
+
+    /**
+     * inserts a new record and returns its AUTO_INCREMENT key (e.g., owner.ownerid),
+     * or -1 if the insert failed or no key was generated.
+     */
+    public int addRecordReturningId(String table, Map<String, String> insert)
+    {
+        if (insert.isEmpty())
+        {
+            return -1;
+        }
+
+        boolean isFirst = true;
+
+        List<String> columns = new ArrayList<>();
+        List<String> values = new ArrayList<>();
+
+        for (Map.Entry<String, String> entry : insert.entrySet())
+        {
+            columns.add(entry.getKey());
+            values.add(entry.getValue());
+        }
+
+        StringBuilder statement = new StringBuilder();
+        statement.append("INSERT INTO ").append(table).append(" ( ");
+
+        for (String str : columns)
+        {
+            if (!isFirst)
+            {
+                statement.append(" , ");
+            }
+            statement.append(str);
+            isFirst = false;
+        }
+
+        statement.append(" ) VALUES ( ");
+
+        isFirst = true;
+        for (int i = 0; i < values.size(); i++)
+        {
+            if (!isFirst)
+            {
+                statement.append(" , ");
+            }
+            statement.append("?");
+            isFirst = false;
+        }
+
+        statement.append(" )");
+
+        try (
+            PreparedStatement stmt = connection.prepareStatement(
+                statement.toString(), java.sql.Statement.RETURN_GENERATED_KEYS)
+        )
+        {
+            for (int i = 0; i < values.size(); i++)
+            {
+                stmt.setString(i + 1, values.get(i));
+            }
+
+            stmt.executeUpdate();
+
+            try (ResultSet keys = stmt.getGeneratedKeys())
+            {
+                if (keys.next())
+                {
+                    return keys.getInt(1);
+                }
+            }
+        } catch (Exception e)
+        {
+            System.out.println("ERROR: " + e);
+        }
+
+        return -1;
+    }
+
 
 }
