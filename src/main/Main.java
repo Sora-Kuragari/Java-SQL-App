@@ -23,7 +23,8 @@ public class Main {
         /* END */
 
         VehicleView vehicleView = new VehicleView();
-        DriverView driverView = new DriverView();
+        DriverView driverView = new DriverView();  
+        CitationView citationView = new CitationView();
         boolean running = true;
 
         while (running)
@@ -42,7 +43,7 @@ public class Main {
                     System.out.println("MEMBER 3 work! (Incident and involvement)");
                     break;
                 case 4:
-                    System.out.println("MEMBER 4 work! (Citation and settlement)");
+                    citationView.CitationMenu();
                     break;
                 case 5:
                     reportsMenu(vehicleView, driverView);

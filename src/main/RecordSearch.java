@@ -379,7 +379,7 @@ public abstract class RecordSearch<T> {
         System.out.println("=== " + heading + " ===");
         if (oneFilterOnly())
         {
-            System.out.println("Fill in ONE filter (press Enter to skip to the next one). All blank = everything. Type /cancel to stop.");
+            System.out.println("Fill in ONE filter (press Enter to skip to the next one). All blank = everything.");
         } else
         {
             System.out.println("Leave a filter blank to skip it (all blank = everything). Type /cancel to stop.");
@@ -539,7 +539,7 @@ public abstract class RecordSearch<T> {
         }
     }
 
-    private T select(List<T> list)
+    public T select(List<T> list)
     {
         int pages = (list.size() + 14) / 15;
         int page = 0;
