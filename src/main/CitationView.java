@@ -1,20 +1,24 @@
 package main;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 
-import com.mysql.cj.QueryResult;
-
+import main.RecordSearch;
 import model.Citation;
 import model.QueryStructure;
+import model.QueryStructure.JoinType;
 
 public class CitationView{
 
     static Scanner sc = new Scanner(System.in);
 
     List<Citation> citationList = new ArrayList<>();
+
+    
 
     public static void createCitation()
     {
@@ -144,6 +148,12 @@ public class CitationView{
 
                         break;
                     case 2:
+                        Map<String, String> data = Citation.searchList.find("Search / list citations");
+                        if (data != null)
+                        {
+                            Citation cit = new Citation(data);
+                            displayCitation(cit);
+                        }
 
                         break;
                     case 3:
@@ -186,6 +196,7 @@ public class CitationView{
             System.out.printf("%10s %-30s\n", "issuedat:", citation.issuedat);
             System.out.printf("%10s %-30s\n", "violtype:", citation.violtype);
             System.out.printf("%10s %-30s\n", "citstat:", citation.citstat);
+            System.out.printf("%10s %-30s\n", "fineamt:", citation.fineamt);
             System.out.printf("%10s %-30s\n", "paidat:", citation.paidat);
             System.out.printf("%10s %-30s\n", "paymeth:", citation.paymeth);
             System.out.printf("%10s %-30s\n", "receipt:", citation.receipt);
@@ -203,16 +214,16 @@ public class CitationView{
 
                 switch (choice) {
                     case 1:
-
+                        editCitation(citation);
                         break;
                     case 2:
                         deleteCitation(citation);
                         break;
                     case 3:
-
+                        voidCitation(citation);
                         break;
                     case 4:
-
+                        recordPayment(citation);
                         break;
                     case 5:
                         out = true;
@@ -315,6 +326,7 @@ public class CitationView{
             System.out.printf("%10s %-30s\n", "issuedat:", citation.issuedat);
             System.out.printf("%10s %-30s\n", "violtype:", citation.violtype);
             System.out.printf("%10s %-30s\n", "citstat:", citation.citstat);
+            System.out.printf("%10s %-30s\n", "fineamt:", citation.fineamt);
             System.out.printf("%10s %-30s\n", "paidat:", citation.paidat);
             System.out.printf("%10s %-30s\n", "paymeth:", citation.paymeth);
             System.out.printf("%10s %-30s\n", "receipt:", citation.receipt);
@@ -322,7 +334,8 @@ public class CitationView{
             System.out.println("Are you sure?");
             System.out.println("[1] - Yes");
             System.out.println("[2] - No");
-            System.out.print("> ");
+            System.out.println("=========================================");
+            System.out.print("Enter your choice: ");
             
             choice = getChoice();
             
@@ -338,7 +351,6 @@ public class CitationView{
                 if (confirmation.equals(citation.citno))
                 {
 
-                    citationList.remove(citation);
                     Main.DB.deleteRecord("citations", List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
 
                 } else
@@ -376,6 +388,7 @@ public class CitationView{
             System.out.printf("%10s %-30s\n", "issuedat:", citation.issuedat);
             System.out.printf("%10s %-30s\n", "violtype:", citation.violtype);
             System.out.printf("%10s %-30s\n", "citstat:", citation.citstat);
+            System.out.printf("%10s %-30s\n", "fineamt:", citation.fineamt);
             System.out.printf("%10s %-30s\n", "paidat:", citation.paidat);
             System.out.printf("%10s %-30s\n", "paymeth:", citation.paymeth);
             System.out.printf("%10s %-30s\n", "receipt:", citation.receipt);
@@ -383,7 +396,8 @@ public class CitationView{
             System.out.println("Are you sure?");
             System.out.println("[1] - Yes");
             System.out.println("[2] - No");
-            System.out.print("> ");
+            System.out.println("=========================================");
+            System.out.print("Enter your choice: ");
 
             choice = getChoice();
 
@@ -402,6 +416,58 @@ public class CitationView{
         {
             System.out.printf("Cannot void %s Citations\n", citation.citstat);
         }
+
+    }
+
+    public void recordPayment(Citation citation)
+    {
+
+        int choice;
+
+        if (citation.citstat == Citation.status.Pending)
+        {
+            
+            System.out.println("=========================================");
+            System.out.println("=[         Recording Payment           ]=");
+            System.out.println("=========================================");
+            System.out.printf("%10s %-30s\n", "citno:", citation.citno);
+            System.out.printf("%10s %-30s\n", "violtype:", citation.violtype);
+            System.out.printf("%10s %-30s\n", "citstat:", citation.citstat);
+            System.out.printf("%10s %-30s\n", "fineamt:", citation.fineamt);
+            System.out.println("=========================================");
+            System.out.println("Choose Payment Method");
+            System.out.println("[1] - Cash");
+            System.out.println("[2] - Electronic");
+            System.out.println("=========================================");
+            System.out.print("Enter your choice: ");
+
+            choice = getChoice();
+
+            if (choice == 1 || choice == 2)
+            {
+                citation.fineamt = 0;
+                
+                if (choice == 1)
+                {
+                    citation.paymeth = Citation.payment.Cash;
+                } else
+                {
+                    citation.paymeth = Citation.payment.Electronic;
+                }
+
+                citation.citstat = Citation.status.Paid;
+                citation.paidat = timeNow();
+                citation.receipt = citation.generateID("receipt", "citation");
+
+                Main.DB.updateRecord("citations", Map.of("fineamt", "0", "paymeth", citation.paymeth.toString(),"paidat", citation.paidat, "citstat", "Paid", "receipt", citation.receipt), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+
+            }
+
+        } else
+        {
+            System.out.printf("Citation is already %s\n", citation.citstat);
+        }
+
 
     }
 
@@ -534,6 +600,15 @@ public class CitationView{
         {
             return 0;
         }
+    }
+
+    public String timeNow()
+    {
+        LocalDateTime now = LocalDateTime.now();
+
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+        return now.format(formatter);
     }
 
 }
