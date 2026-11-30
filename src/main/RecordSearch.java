@@ -379,7 +379,7 @@ public abstract class RecordSearch<T> {
         System.out.println("=== " + heading + " ===");
         if (oneFilterOnly())
         {
-            System.out.println("Fill in ONE filter (press Enter to skip to the next one). All blank = everything. Type /cancel to stop.");
+            System.out.println("Fill in ONE filter (press Enter to skip to the next one). All blank = everything.");
         } else
         {
             System.out.println("Leave a filter blank to skip it (all blank = everything). Type /cancel to stop.");
