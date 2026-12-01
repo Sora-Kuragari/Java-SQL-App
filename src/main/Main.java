@@ -25,6 +25,7 @@ public class Main {
         VehicleView vehicleView = new VehicleView();
         DriverView driverView = new DriverView();  
         CitationView citationView = new CitationView();
+        IncidentView incidentView = new IncidentView();
         boolean running = true;
 
         while (running)
@@ -40,13 +41,13 @@ public class Main {
                     driverView.DriverMenu();  
                     break;
                 case 3:
-                    System.out.println("MEMBER 3 work! (Incident and involvement)");
+                    incidentView.menu();
                     break;
                 case 4:
                     citationView.CitationMenu();
                     break;
                 case 5:
-                    reportsMenu(vehicleView, driverView);
+                    reportsMenu(vehicleView, driverView, incidentView);
                     break;
                 case 0:
                     running = false;
@@ -91,7 +92,7 @@ public class Main {
         }
     }
 
-    private static void reportsMenu(VehicleView vehicleView, DriverView driverView)
+    private static void reportsMenu(VehicleView vehicleView, DriverView driverView, IncidentView incidentView)
     {
         boolean back = false;
         while (!back)
@@ -114,7 +115,7 @@ public class Main {
                     driverView.generateReport();
                     break;
                 case 3:
-                    System.out.println("MEMBER 3 work!");
+                    incidentView.report();
                     break;
                 case 4:
                     System.out.println("MEMBER 4 work!");
