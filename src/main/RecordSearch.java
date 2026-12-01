@@ -151,6 +151,12 @@ public abstract class RecordSearch<T> {
         return false;
     }
 
+    /** Name used in the "Enter a ___ number:" prompt of a menu filter. Defaults to the label without any "(...)" part. */
+    protected String choiceName(Filter f)
+    {
+        return f.label().replaceAll("\\s*\\(.*$", "");
+    }
+
     /* ------------------------------------------------------------------ */
     /* HELPERS FOR SUBCLASSES                                             */
     /* ------------------------------------------------------------------ */
@@ -397,7 +403,7 @@ public abstract class RecordSearch<T> {
             return "";
         }
 
-        System.out.println(f.label() + " (enter a number):");
+        StringBuilder menu = new StringBuilder(f.label() + ":");
 
         for (int i = 0; i < options.size(); i++)
         {
@@ -409,14 +415,14 @@ public abstract class RecordSearch<T> {
                 shown = o.label();
             }
 
-            System.out.println("  [" + (i + 1) + "] " + shown);
+            menu.append(" [").append(i + 1).append("] ").append(shown);
         }
 
-        System.out.println("  [0] Any (no filter)");
+        System.out.println(menu);
 
         while (true)
         {
-            String in = Input.ask("Enter a number (press Enter or 0 for any): ");
+            String in = Input.ask("Enter a " + choiceName(f) + " number: ");
 
             if (in.isEmpty() || in.equals("0"))
             {

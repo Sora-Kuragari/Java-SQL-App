@@ -82,6 +82,11 @@ public class VehicleView {
             return true;
         }
 
+        protected String choiceName(Filter f)
+        {
+            return "Vehicle Category";
+        }
+
     };
 
     /** Restricted to ForHire vehicles only (Private vehicles never appear). */
@@ -193,6 +198,34 @@ public class VehicleView {
 
     };
 
+    private static final String PLATE_PREFIX = "G03-";
+
+    /**
+     * Returns the next free plate (e.g. G03-0421), or null on failure / when 9999 is exceeded.
+     * Pass lock = true inside a transaction so two registrations can't get the same number.
+     */
+    private String nextPlateNo(boolean lock)
+    {
+        QueryStructure q = new QueryStructure();
+        q.addTable("vehicle", "v", JoinType.JOIN);
+        q.addSelect("MAX(CAST(SUBSTRING(v.plateno, " + (PLATE_PREFIX.length() + 1) + ") AS UNSIGNED)) AS maxno");
+        q.addCondition(null, ClauseType.WHERE, "AND",
+                new Statement("v.plateno", "LIKE", List.of(PLATE_PREFIX + "%")));
+        q.lockForUpdate = lock;
+
+        if (!db.getQuery(q) || q.resultTable.isEmpty())
+        {
+            return null;
+        }
+
+        String raw = q.resultTable.get(0).get("maxno");   // null when no G03- plates exist yet
+        int next = (raw == null ? 0 : Integer.parseInt(raw)) + 1;
+        if (next > 9999)
+        {
+            return null;
+        }
+        return String.format("%s%04d", PLATE_PREFIX, next);
+    }
     private void configureVehicleQuery(QueryStructure q)
     {
         q.addTable("vehicle", "v", JoinType.JOIN);
@@ -346,20 +379,13 @@ public class VehicleView {
         System.out.println("=== Register a new vehicle ===");
         System.out.println("Type /cancel at any prompt to stop.");
 
-        String plateno = askRequired("Plate number", Vehicle.MAX_PLATENO, false);
-
-        List<Vehicle> existing = vehicleSearch.query(List.of(plateno, "", "", ""));
-        if (existing == null)
+        String plateno = nextPlateNo(false);   // preview only; the real one is assigned on save
+        if (plateno == null)
         {
-            System.out.println("Existing records could not be checked. Nothing was saved.");
+            System.out.println("Could not generate a plate number. Nothing was saved.");
             return;
         }
-        if (!existing.isEmpty())
-        {
-            System.out.println("A vehicle with plate " + plateno + " is already registered:");
-            showVehicle(existing.get(0));
-            return;
-        }
+        System.out.println("Plate number will be assigned automatically (next: " + plateno + ").");
 
         String make  = askRequired("Manufacturer", Vehicle.MAX_MAKE, false);
         String model = askRequired("Model", Vehicle.MAX_MODEL, false);
@@ -1105,7 +1131,7 @@ public class VehicleView {
         LocalDate start = period.start();
         LocalDate end   = period.end();
 
-        System.out.println("Vehicle category");
+        System.out.println("Vehicle category (enter a number):");
         System.out.println("  [1] Private");
         System.out.println("  [2] ForHire");
         System.out.println("  [3] All vehicles");
