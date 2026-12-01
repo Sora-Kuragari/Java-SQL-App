@@ -37,7 +37,7 @@ public class Main {
                     vehicleView.menu();
                     break;
                 case 2:
-                    driverView.menu();
+                    driverView.DriverMenu();  
                     break;
                 case 3:
                     System.out.println("MEMBER 3 work! (Incident and involvement)");
@@ -111,7 +111,7 @@ public class Main {
                     vehicleView.report();
                     break;
                 case 2:
-                    driverView.report();
+                    driverView.generateReport();
                     break;
                 case 3:
                     System.out.println("MEMBER 3 work!");

@@ -2,74 +2,33 @@ package main;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
 import model.Citation;
-import model.DatabaseService;
 import model.Driver;
 import model.QueryStructure;
 import model.QueryStructure.ClauseType;
 import model.QueryStructure.JoinType;
 import model.QueryStructure.Statement;
-import static main.Input.ask;
 import static main.Input.cut;
 
-/**
- * MEMBER 2: Driver management (search, register, correct, delete) and Report 2.
- *
- * Only the public DatabaseService methods are used (getQuery, addRecord, updateRecord, deleteRecord).
- *
- * Search, paging and the result table are now handled by RecordSearch (see driverSearch below).
- *
- * SHARED HELPERS USED IN THIS FILE (other members can copy the same calls):
- *   RecordSearch                    search, list and pick a record          (driverSearch)
- *   Input.ask / Input.cut           read a line with /cancel, shorten text  (static imports)
- *   Input.confirm                   yes/no before saving                    (register, correct)
- *   Input.confirmByTyping           type the key before a delete            (deleteDriver)
- *   Input.askPeriod                 start and end date, checked together    (runReport)
- *   Input.askMenu                   numbered menu choice                    (runReport)
- *   Input.askMinimum                optional whole number                   (runReport)
- *   Input.Cancelled                 caught by the menu so /cancel goes back (menu, report)
- */
+
 public class DriverView {
 
 
-    private final Scanner sc = Main.sc;
-    private final DatabaseService db = Main.DB;
+    public Scanner sc = new Scanner(System.in);
 
-    /*
-     * HOW RecordSearch IS USED HERE
-     *
-     * RecordSearch<T> is a generic "filter, list, pick one" search (see RecordSearch.java).
-     * It already knows how to ask for the filters, run the query, page the results and let the user pick a row.
-     * It knows nothing about drivers, so this anonymous subclass fills in the driver-specific parts:
-     *
-     *   title()            plural name used in messages ("3 drivers found")
-     *   filters()          the prompts the user sees and the column each one filters on
-     *   configure()        table, selected columns and ordering of the base query
-     *   fromRow()          turns one result row into a Driver
-     *   headers(), cells() column titles and values of the printed table
-     *
-     * This view then uses it in two ways:
-     *   driverSearch.find(heading)  interactive: asks the filters, shows the list, returns the chosen Driver (or null)
-     *   driverSearch.query(values)  silent: no prompts, returns every matching Driver (or null if the query failed)
-     */
-    private final RecordSearch<Driver> driverSearch = new RecordSearch<>() {
+    public RecordSearch<Driver> driverSearch = new RecordSearch<>()
+    {
 
-        // Used in messages such as "3 drivers found" and "No drivers found for: ..."
         protected String title()
         {
             return "drivers";
         }
 
-        // Filter(prompt shown to the user, column in the query, exact match?)
-        // true  = column = value (the complete value)
-        // false = column LIKE '%value%' (any part of the value)
-        // The ORDER of this list is the order of the values passed to driverSearch.query(...)
         protected List<Filter> filters()
         {
             return List.of(
@@ -78,8 +37,6 @@ public class DriverView {
                     new Filter("Phone (any part of the number)", "d.phone", false));
         }
 
-        // The fixed part of the query: table, columns and ordering.
-        // RecordSearch adds the WHERE conditions itself, only for the filters the user filled in.
         protected void configure(QueryStructure q)
         {
             q.addTable("drivers", "d", JoinType.JOIN);
@@ -94,24 +51,20 @@ public class DriverView {
             q.addOrder("d.licno", "ASC");
         }
 
-        // Converts one result row (column label -> value) into the object the search returns
         protected Driver fromRow(Map<String, String> row)
         {
-            return Driver.fromRow(row);
+            return new Driver(row);
         }
 
-        // Column titles of the result table. cells() below must have the same number of entries, in the same order.
         protected String[] headers()
         {
             return new String[] { "License", "Full name", "Birth date", "Phone", "Address" };
         }
 
-        // The values of one table row for this driver
         protected String[] cells(Driver d)
         {
             return new String[] { d.licno, d.fullname, d.birthdt.toString(), d.phone, d.address };
         }
-        // Spec says license number OR name OR phone: one filter is enough
         protected boolean oneFilterOnly()
         {
             return true;
@@ -122,299 +75,421 @@ public class DriverView {
     /* MENU                                                               */
     /* ------------------------------------------------------------------ */
 
-    public void menu()
+    public void DriverMenu()
     {
-        boolean back = false;
+        int choice;
+        Boolean out = false;
 
-        while (!back)
+        while (!out)
         {
-            System.out.println();
-            System.out.println("=== Driver Management ===");
-            System.out.println("[1] - Search / list drivers");
-            System.out.println("[2] - Register a new driver");
-            System.out.println("[3] - Correct a driver's details");
-            System.out.println("[4] - Delete a driver");
-            System.out.println("[5] - Report 2: Driver Citation Summary");
-            System.out.println("[0] - Back to main menu");
-            System.out.print("Enter a number: ");
 
-            try {
-                switch (readChoice())
-                {
+            System.out.println("=========================================");
+            System.out.println("=          Citation Management          =");
+            System.out.println("=========================================");
+            System.out.println("[1] - Register a new driver");
+            System.out.println("[2] - Search / list drivers");
+            System.out.println("[3] - Generate Driver Citation Summary");
+            System.out.println("[0] - Back to main menu");
+            System.out.println("=========================================");
+            System.out.print("Enter your choice: ");
+    
+            if (sc.hasNextInt())
+            {
+                choice = sc.nextInt();
+                sc.nextLine();
+
+                switch (choice) {
                     case 1:
-                        searchDrivers();
+                        Driver drive = registerDriver();
+                        if (drive != null)
+                        {
+                            displayDriver(drive);
+                        }
                         break;
                     case 2:
-                        registerDriver();
+                        Driver data = driverSearch.find("Search / list drivers");
+                        if (data != null)
+                        {
+                            displayDriver(data);
+                        }
+
                         break;
                     case 3:
-                        correctDriver();
-                        break;
-                    case 4:
-                        deleteDriver();
-                        break;
-                    case 5:
-                        report();
+                        generateReport();
                         break;
                     case 0:
-                        back = true;
+                        out = true;
                         break;
+                
                     default:
-                        System.out.println("Invalid choice. Enter a number from the menu.");
+                        System.out.println("Invalid Input.");
+                        break;
                 }
-            } catch (Input.Cancelled e)
+
+            } else
             {
-                System.out.println("Cancelled. Nothing was changed.");
+                System.out.println("Invalid Input.");
             }
+
         }
-    }
-
-    /* ------------------------------------------------------------------ */
-    /* SEARCH                                                             */
-    /* ------------------------------------------------------------------ */
-
-    private void searchDrivers()
-    {
-        // find() asks for the filters, lists the matches (15 per page) and returns the driver the user picks.
-        // It returns null when nothing matched or the user cancelled. /cancel is handled by Input.Cancelled.
-        Driver chosen = driverSearch.find("Search / list drivers");
-
-        if (chosen != null)
-        {
-            System.out.println();
-            System.out.println("Saved values:");
-            showDriver(chosen);
-        }
-    }
-
-    private void showDriver(Driver d)
-    {
-        System.out.println("  License number : " + d.licno);
-        System.out.println("  Full name      : " + d.fullname);
-        System.out.println("  Birth date     : " + d.birthdt);
-        System.out.println("  Phone          : " + d.phone);
-        System.out.println("  Address        : " + d.address);
     }
 
     /* ------------------------------------------------------------------ */
     /* REGISTER                                                           */
     /* ------------------------------------------------------------------ */
 
-    private void registerDriver()
+    public Driver registerDriver()
     {
-        System.out.println();
-        System.out.println("=== Register a new driver ===");
-        System.out.println("Every field is required. Type /cancel at any prompt to stop.");
-        System.out.println("Step 1 of 2: existing records are checked first.");
+        Map<String, String> driverData = new HashMap<>();
 
-        String licno = askRequired("License number (the complete number)", Driver.MAX_LICNO);
-        String fullname = askRequired("Full name", Driver.MAX_FULLNAME);
-        String phone = askRequired("Phone", Driver.MAX_PHONE);
-
-        // 1. The license number identifies a person: an existing one stops the registration
-        // query() has no prompts. It takes one value per filter, in the order of filters(): license, name, phone.
-        // A blank "" means that filter is skipped, so this searches by license number only.
-        List<Driver> sameLicense = driverSearch.query(List.of(licno, "", ""));
-
-        if (sameLicense == null)
+        Driver data = driverSearch.find("Search similar drivers");
+        if (data != null)
         {
-            System.out.println("Existing records could not be checked. Nothing was saved.");
-            return;
-        }
-
-        if (!sameLicense.isEmpty())
-        {
-            System.out.println("A driver with this license number is already registered:");
-            showDriver(sameLicense.get(0));
-            System.out.println("Nothing was saved. Use \"Correct a driver's details\" to change it.");
-            return;
-        }
-
-        // 2. Names are not unique, so a similar name or same phone is only a warning
-        // Name only (LIKE, so a similar name matches) and phone only (LIKE)
-        List<Driver> byName = driverSearch.query(List.of("", fullname, ""));
-        List<Driver> byPhone = driverSearch.query(List.of("", "", phone));
-
-        if (byName == null || byPhone == null)
-        {
-            System.out.println("Existing records could not be checked. Nothing was saved.");
-            return;
-        }
-
-        Map<String, Driver> possible = new LinkedHashMap<>();
-
-        for (Driver d : byName) possible.putIfAbsent(d.licno, d);
-        for (Driver d : byPhone) possible.putIfAbsent(d.licno, d);
-
-        if (possible.isEmpty())
-        {
-            System.out.println("No existing driver has this license number, a similar name or this phone.");
+            displayDriver(data);
         } else
         {
-            List<Driver> list = new ArrayList<>(possible.values());
-
-            System.out.println("Existing drivers with a similar name or the same phone:");
-            // Reuses the same table layout as the search results (rows 0 up to list.size())
-            driverSearch.printTable(list, 0, list.size());
-
-            // SHARED: Input.confirm(question) asks yes/no and returns true for yes.
-            // Here it asks the user to confirm after a similar driver was found.
-            if (!Input.confirm("Is this a different person? Register a new driver anyway?"))
+            System.out.println("=[ Registering new Driver ]=");
+    
+            System.out.print("Enter a name: ");
+            String name = sc.nextLine();
+    
+            if (name.isBlank() || name.isEmpty())
             {
-                System.out.println("Nothing was saved.");
-                return;
+                System.out.println("Name cannot be empty.");
+                return null;
+            }
+    
+            System.out.print("Enter a birthdate (yyyy-MM-dd): ");
+            String date = sc.nextLine();
+    
+            if (date.matches("\\d{4}-\\d{2}-\\d{2}")) {
+    
+                String[] dateSlice1 = date.split("-");
+    
+                LocalDate date1 = LocalDate.of(
+                    Integer.parseInt(dateSlice1[0]), Integer.parseInt(dateSlice1[1]), Integer.parseInt(dateSlice1[2])
+                );
+    
+                if (date1.isBefore(LocalDate.now()))
+                {
+    
+                    System.out.print("Enter a phone number (ex. 09123456789): ");
+                    String phone = sc.nextLine();
+    
+                    if (phone.length() == 11 && !(phone.matches(".*[a-zA-Z].*")))
+                    {
+                        
+                        System.out.print("Enter an address: ");
+                        String add = sc.nextLine();
+    
+                        String no = Driver.generateID("licno", "drivers");
+    
+                        driverData.put("licno", no);
+                        driverData.put("fullname", name);
+                        driverData.put("birthdt", date);
+                        driverData.put("phone", phone);
+                        driverData.put("address", add);
+    
+                        /* SHOW */
+                        System.out.println();
+                        System.out.println("=========================================");
+                        System.out.println("=[         Registering Driver          ]=");
+                        System.out.println("=========================================");
+                        System.out.printf("%-20s %-30s\n", "License Number:", driverData.get("licno"));
+                        System.out.printf("%-20s %-30s\n", "Full Name:", driverData.get("fullname"));
+                        System.out.printf("%-20s %-30s\n", "Birth Date:", driverData.get("birthdt"));
+                        System.out.printf("%-20s %-30s\n", "Phone Number:", driverData.get("phone"));
+                        System.out.printf("%-20s %-30s\n", "Address:", driverData.get("address"));
+                        System.out.println("=========================================");
+                        System.out.println("Are you sure?");
+                        System.out.println("[1] - Yes");
+                        System.out.println("[2] - No");
+                        System.out.println("=========================================");
+                        System.out.print("Enter your choice: ");
+    
+                        int choice = getChoice();
+    
+                        if (choice == 1)
+                        {
+                            Main.DB.addRecord("drivers", driverData);
+    
+                            System.out.println("\n\nSuccessfully registered new Driver\n");
+    
+                            return new Driver(driverData);
+                        }
+    
+    
+                    } else
+                    {
+                        System.out.println("Invalid Format!");
+                    }
+    
+                } else
+                {
+                    System.out.println("Date cannot be in the future");
+                }
+            } else
+            {
+                System.out.println("Invalid Format.");
+                return null;
             }
         }
 
-        System.out.println();
-        System.out.println("Step 2 of 2: the remaining details.");
+        return null;
 
-        LocalDate birthdt = askBirthdate(null);
-        String address = askRequired("Address", Driver.MAX_ADDRESS);
-
-        Driver driver = new Driver(licno, fullname, birthdt, phone, address);
-
-        System.out.println();
-        System.out.println("New driver:");
-        showDriver(driver);
-
-        // SHARED: Input.confirm again. Ask it right before every save, so nothing is written by accident.
-        if (!Input.confirm("Save this driver?"))
-        {
-            System.out.println("Nothing was saved.");
-            return;
-        }
-
-        // Re-validate the whole driver right before saving. This check is final.
-        String error = driver.validate();
-
-        if (error != null)
-        {
-            System.out.println("Not saved. " + error);
-            return;
-        }
-
-        if (db.addRecord("drivers", driver.toRecord()))
-        {
-            System.out.println("Driver " + driver.licno + " was registered.");
-        } else
-        {
-            System.out.println("The driver was NOT saved (see the database message above). "
-                    + "The license number may have just been registered by someone else, or you may not have permission to add records.");
-        }
     }
 
     /* ------------------------------------------------------------------ */
-    /* CORRECT                                                            */
+    /* DISPLAY                                                            */
     /* ------------------------------------------------------------------ */
 
-    private void correctDriver()
+    public void displayDriver(Driver driver)
     {
-        // Same interactive search as the menu option, but the chosen driver is the one to correct
-        Driver current = driverSearch.find("Correct a driver's details");
+        int choice;
 
-        if (current == null)
+        Boolean out = false;
+
+        while (!out)
         {
-            return;
+
+            System.out.println("=========================================");
+            System.out.println("=[             View Driver             ]=");
+            System.out.println("=========================================");
+            System.out.printf("%-20s%s\n", "License Number:", driver.licno);
+            System.out.printf("%-20s%s\n", "Full Name:", driver.fullname);
+            System.out.printf("%-20s%s\n", "Birth Date:", driver.birthdt);
+            System.out.printf("%-20s%s\n", "Phone Number:", driver.phone);
+            System.out.printf("%-20s%s\n", "Address:", driver.address);
+            System.out.println("=========================================");
+            System.out.println("[1] - Edit Driver");
+            System.out.println("[2] - Delete Driver");
+            System.out.println("[0] - Return");
+            System.out.print("Enter your choice: ");
+    
+            if (sc.hasNextInt())
+            {
+                choice = sc.nextInt();
+
+                switch (choice) {
+                    case 1:
+                        editDriver(driver);
+                        break;
+                    case 2:
+                        if (deleteDriver(driver))
+                        {
+                            out = true;
+                        }
+                        break;
+                    case 0:
+                        out = true;
+                        break;
+                
+                    default:
+                        System.out.println("Invalid Input.");
+                        break;
+                }
+
+            } else
+            {
+                System.out.println("Invalid Input.");
+            }
+
         }
 
-        System.out.println();
-        System.out.println("Saved values (the license number is protected and cannot be changed):");
-        showDriver(current);
-        System.out.println();
-        System.out.println("Press Enter to keep a value. Type /cancel to stop.");
 
-        Driver updated = new Driver(
-                current.licno,
-                askEdit("Full name", current.fullname, Driver.MAX_FULLNAME),
-                askBirthdate(current.birthdt),
-                askEdit("Phone", current.phone, Driver.MAX_PHONE),
-                askEdit("Address", current.address, Driver.MAX_ADDRESS));
 
-        // Only the columns that really changed
-        Map<String, String> changes = new LinkedHashMap<>();
+    }
 
-        if (!updated.fullname.equals(current.fullname))
+    /* ------------------------------------------------------------------ */
+    /* EDIT                                                               */
+    /* ------------------------------------------------------------------ */
+
+    public void editDriver(Driver driver)
+    {
+        Boolean out = false;
+
+        while (!out)
         {
-            changes.put("fullname", updated.fullname);
-        }
-        if (!updated.birthdt.equals(current.birthdt))
-        {
-            changes.put("birthdt", updated.birthdt.toString());
-        }
-        if (!updated.phone.equals(current.phone))
-        {
-            changes.put("phone", updated.phone);
-        }
-        if (!updated.address.equals(current.address))
-        {
-            changes.put("address", updated.address);
-        }
+            int choice;
 
-        if (changes.isEmpty())
-        {
-            System.out.println("No changes were entered. Nothing was saved.");
-            return;
-        }
+            System.out.println("=========================================");
+            System.out.println("=[         Select What To Edit         ]=");
+            System.out.println("=========================================");
+            System.out.println("[1] - Full Name");
+            System.out.println("[2] - Birth Date");
+            System.out.println("[3] - Phone Number");
+            System.out.println("[4] - Address");
+            System.out.println("[0] - Return");
+            System.out.println("=========================================");
+            System.out.print("Enter your choice: ");
 
-        System.out.println();
-        System.out.println("Changes to save for " + current.licno + ":");
-        for (Map.Entry<String, String> change : changes.entrySet())
-        {
-            System.out.println("  " + change.getKey() + " -> " + change.getValue());
-        }
+            choice = getChoice();
 
-        // SHARED: Input.confirm, shown after the list of changes so the user sees what will be saved
-        if (!Input.confirm("Save these changes?"))
-        {
-            System.out.println("Nothing was saved.");
-            return;
-        }
+            System.out.print("\n=========================================\n");
 
-        String error = updated.validate();
+            switch (choice) {
+                case 1:
+                    System.out.print("Enter new name: ");
+                    String name = sc.nextLine();
 
-        if (error != null)
-        {
-            System.out.println("Not saved. " + error);
-            return;
-        }
+                    if (name.isEmpty() || name.isBlank())
+                    {
+                        System.out.println("Cancelling...");
+                    } else
+                    {
+                        System.out.println("=========================================");
+                        System.out.printf("Full Name will be \"%s\"\n", name);
+                        System.out.println("=========================================");
+                        System.out.println("Are you sure?");
+                        System.out.println("[1] - Yes");
+                        System.out.println("[2] - No");
+                        System.out.print("Enter your choice: ");
 
-        // The row is only updated if it still holds the values that were loaded.
-        // (updateRecord does not report how many rows changed, so the result is checked by re-reading)
-        List<Statement> stillUnchanged = List.of(
-                new Statement("licno", "=", List.of(current.licno)),
-                new Statement("fullname", "=", List.of(current.fullname)),
-                new Statement("birthdt", "=", List.of(current.birthdt.toString())),
-                new Statement("phone", "=", List.of(current.phone)),
-                new Statement("address", "=", List.of(current.address)));
+                        choice = getChoice();
 
-        boolean executed = db.updateRecord("drivers", changes, stillUnchanged);
+                        if (choice == 1)
+                        {
 
-        // Read the row again (license number only) to see what is really stored now
-        List<Driver> after = driverSearch.query(List.of(current.licno, "", ""));
+                            driver.fullname = name;
 
-        if (after == null || after.isEmpty())
-        {
-            System.out.println("The result could not be confirmed (the driver may have been removed). Please search again.");
-            return;
-        }
+                            Main.DB.updateRecord("drivers", Map.of("fullname", name), List.of(new QueryStructure.Statement("licno", "=", List.of(driver.licno))));
 
-        Driver saved = after.get(0);
+                            System.out.println("=========================================");
+                            System.out.println("Full Name successfully changed\n\n");
 
-        if (saved.sameValues(updated))
-        {
-            System.out.println("Saved. The driver now has these values:");
-            showDriver(saved);
-        } else if (executed)
-        {
-            System.out.println("NOT saved: someone else changed this driver after you loaded it.");
-            System.out.println("Their current values (nothing was overwritten):");
-            showDriver(saved);
-            System.out.println("Search for the driver again and redo your correction if it is still needed.");
-        } else
-        {
-            System.out.println("The correction was NOT saved (see the database message above). "
-                    + "You may not have permission to change records.");
+                        } else
+                        {
+                            System.out.println("Cancelling...");
+                        }
+                    }
+                    break;
+                case 2:
+                    System.out.print("Enter new birthdate (yyyy-MM-dd): ");
+                    String date = sc.nextLine();
+                    
+                    if (date.matches("\\d{4}-\\d{2}-\\d{2}") ) {
+
+                        String[] dateSlice1 = date.split("-");
+
+                        LocalDate date1 = LocalDate.of(
+                            Integer.parseInt(dateSlice1[0]), Integer.parseInt(dateSlice1[1]), Integer.parseInt(dateSlice1[2])
+                        );
+
+                        if (date1.isBefore(LocalDate.now()))
+                        {
+
+                            System.out.println("=========================================");
+                            System.out.printf("Birth Date will be %s\n", date);
+                            System.out.println("=========================================");
+                            System.out.println("Are you sure?");
+                            System.out.println("[1] - Yes");
+                            System.out.println("[2] - No");
+                            System.out.print("Enter your choice: ");
+
+                            choice = getChoice();
+
+                            if (choice == 1)
+                            {
+
+                                driver.birthdt = date;
+
+                                Main.DB.updateRecord("drivers", Map.of("birthdt", date), List.of(new QueryStructure.Statement("licno", "=", List.of(driver.licno))));
+
+                                System.out.println("=========================================");
+                                System.out.println("Birth Date successfully changed\n\n");
+
+                            } else
+                            {
+                                System.out.println("Cancelling...");
+                            }
+
+                        } else
+                        {
+                            System.out.println("Date cannot be in the future");
+                        }
+                    } else {
+                        System.out.println("Invalid format!");
+                    }
+                    break;
+                case 3:
+                    System.out.print("Enter new phone number (ex. 09123456789): ");
+                    String phone = sc.nextLine();
+
+                    if (phone.length() == 11 && !(phone.matches(".*[a-zA-Z].*")))
+                    {
+                        System.out.println("=========================================");
+                        System.out.printf("Phone Number will be %s\n", phone);
+                        System.out.println("=========================================");
+                        System.out.println("Are you sure?");
+                        System.out.println("[1] - Yes");
+                        System.out.println("[2] - No");
+                        System.out.print("Enter your choice: ");
+
+                        choice = getChoice();
+
+                        if (choice == 1)
+                        {
+
+                            driver.phone = phone;
+
+                            Main.DB.updateRecord("drivers", Map.of("phone", phone), List.of(new QueryStructure.Statement("licno", "=", List.of(driver.licno))));
+
+                            System.out.println("=========================================");
+                            System.out.println("Phone Number successfully changed\n\n");
+
+                        } else
+                        {
+                            System.out.println("Cancelling...");
+                        }
+                    } else
+                    {
+                        System.out.println("Invalid Format!");
+                    }
+
+                    break;
+                case 4:
+                    System.out.print("Enter new address: ");
+                    String add = sc.nextLine();
+
+                    if (add.isEmpty() || add.isBlank())
+                    {
+                        System.out.println("Cancelling...");
+                    } else
+                    {
+                        System.out.println("=========================================");
+                        System.out.printf("Address will be \"%s\"\n", add);
+                        System.out.println("=========================================");
+                        System.out.println("Are you sure?");
+                        System.out.println("[1] - Yes");
+                        System.out.println("[2] - No");
+                        System.out.print("Enter your choice: ");
+
+                        choice = getChoice();
+
+                        if (choice == 1)
+                        {
+
+                            driver.address = add;
+
+                            Main.DB.updateRecord("drivers", Map.of("address", add), List.of(new QueryStructure.Statement("licno", "=", List.of(driver.licno))));
+
+                            System.out.println("=========================================");
+                            System.out.println("Address successfully changed\n\n");
+
+                        } else
+                        {
+                            System.out.println("Cancelling...");
+                        }
+                    }
+
+                    break;
+                case 0:
+                    out = true;
+                    break;
+            
+                default:
+                    break;
+            }
         }
     }
 
@@ -422,29 +497,14 @@ public class DriverView {
     /* DELETE                                                             */
     /* ------------------------------------------------------------------ */
 
-    private void deleteDriver()
+    private Boolean deleteDriver(Driver driver)
     {
-        // Same interactive search, but the chosen driver is the one to delete
-        Driver driver = driverSearch.find("Delete a driver");
+        int choice;
+        String confirmation;
 
-        if (driver == null)
-        {
-            return;
-        }
+        int involvements = countReferences("involvement", driver.licno);
+        int citations = countReferences("citations", driver.licno);
 
-        System.out.println();
-        showDriver(driver);
-
-        int involvements = countReferences("involvement", "i", driver.licno);
-        int citations = countReferences("citations", "c", driver.licno);
-
-        if (involvements < 0 || citations < 0)
-        {
-            System.out.println("The related records could not be checked. Nothing was deleted.");
-            return;
-        }
-
-        // A driver that incidents or citations refer to is never deleted
         if (involvements > 0 || citations > 0)
         {
             System.out.println();
@@ -452,46 +512,63 @@ public class DriverView {
             System.out.println("  Incident involvements : " + involvements);
             System.out.println("  Citations             : " + citations);
             System.out.println("Nothing was deleted.");
-            return;
-        }
-
-        // SHARED: Input.confirmByTyping(keyName, key) makes the user type the record's key to confirm a delete.
-        // It returns false for anything else (even just Enter), so a stray key press never deletes.
-        if (!Input.confirmByTyping("license number", driver.licno))
-        {
-            System.out.println("Deletion cancelled. Nothing was deleted.");
-            return;
-        }
-
-        db.deleteRecord("drivers", List.of(new Statement("licno", "=", List.of(driver.licno))));
-
-        // Confirm by looking the driver up again
-        // An empty list means the row is gone (license number only filter)
-        List<Driver> check = driverSearch.query(List.of(driver.licno, "", ""));
-
-        if (check != null && check.isEmpty())
-        {
-            System.out.println("Driver " + driver.licno + " was deleted.");
         } else
         {
-            System.out.println("The driver was NOT deleted (see the database message above). "
-                    + "A record may have just started referring to this driver, or you may not have permission to delete records.");
+            System.out.println("=========================================");
+            System.out.println("=[           Deleting Driver           ]=");
+            System.out.println("=========================================");
+            System.out.printf("%-20s%s\n", "License Number:", driver.licno);
+            System.out.printf("%-20s%s\n", "Full Name:", driver.fullname);
+            System.out.printf("%-20s%s\n", "Birth Date:", driver.birthdt);
+            System.out.printf("%-20s%s\n", "Phone Number:", driver.phone);
+            System.out.printf("%-20s%s\n", "Address:", driver.address);
+            System.out.println("=========================================");
+            System.out.println("Are you sure?");
+            System.out.println("[1] - Yes");
+            System.out.println("[2] - No");
+            System.out.print("Enter your choice: ");
+
+            choice = getChoice();
+
+            if (choice == 1)
+            {
+                    
+                System.out.println("=========================================");
+                System.out.println("You are about to permanently delete this driver record");
+                System.out.print("Enter the License Number to Confirm: ");
+
+                confirmation = sc.nextLine();
+
+                if (confirmation.equals(driver.licno))
+                {
+                    Main.DB.deleteRecord("drivers", List.of(new QueryStructure.Statement("licno", "=", List.of(driver.licno))));
+                    System.out.println("Driver record has been deleted permanently");
+                    return true;
+
+                } else
+                {
+                    System.out.println("Cancelling...");
+                }
+
+            } else
+            {
+                System.out.println("Cancelling...");
+            }
         }
+
+        return false;
+
     }
 
-    /** @return how many rows of the table carry this license number, or -1 when the check failed */
-    private int countReferences(String table, String abbr, String licno)
+    private int countReferences(String table, String licno)
     {
         QueryStructure q = new QueryStructure();
 
-        q.addTable(table, abbr, JoinType.JOIN);
+        q.addTable(table, "", null);
         q.addSelect("COUNT(*) AS n");
-        q.addCondition(null, ClauseType.WHERE, "AND", new Statement(abbr + ".licno", "=", List.of(licno)));
+        q.addCondition(null, ClauseType.WHERE, "AND", new Statement("licno", "=", List.of(licno)));
 
-        if (!db.getQuery(q) || q.resultTable.isEmpty())
-        {
-            return -1;
-        }
+        Main.DB.getQuery(q);
 
         return Integer.parseInt(q.resultTable.get(0).get("n"));
     }
@@ -500,31 +577,16 @@ public class DriverView {
     /* REPORT 2: DRIVER CITATION SUMMARY                                  */
     /* ------------------------------------------------------------------ */
 
-    /** Public so the Reports menu in Main can call it too. */
-    public void report()
-    {
-        try {
-            runReport();
-        } catch (Input.Cancelled e)
-        {
-            System.out.println("Report cancelled.");
-        }
-    }
 
-    private void runReport()
+    public void generateReport()
     {
         System.out.println();
         System.out.println("=== Report 2: Driver Citation Summary ===");
-        System.out.println("Type /cancel at any prompt to stop.");
 
-        // SHARED: Input.askPeriod(startLabel, endLabel) asks for both dates, checks the YYYY-MM-DD format
-        // and that the start is not after the end, and asks again until the period is valid.
-        // Both days are included. The query below handles the end day with  issuedat < end + 1 day.
         Input.Period period = Input.askPeriod("Issued from", "Issued until, whole day included");
         LocalDate start = period.start();
         LocalDate end = period.end();
 
-        // Violation: the labels come from the Citation enum, so they match the stored values
         Citation.violation[] violations = Citation.violation.values();
 
         System.out.println("Violation (enter a number):");
@@ -591,7 +653,7 @@ public class DriverView {
         q.addOrder("COUNT(c.citno)", "DESC");
         q.addOrder("d.licno", "ASC");
 
-        boolean ok = db.getQuery(q);
+        boolean ok = Main.DB.getQuery(q);
 
         String violationText = "All violations";
         if (violation != null)
@@ -675,101 +737,20 @@ public class DriverView {
     }
 
     /* ------------------------------------------------------------------ */
-    /* INPUT HELPERS                                                      */
+    /* HELPERS                                                            */
     /* ------------------------------------------------------------------ */
 
-    // Phone has its own format check; every other field only needs the required/length check
-    private String fieldError(String label, String value, int max)
+    public int getChoice()
     {
-        if (label.equals("Phone"))
+        if (sc.hasNextInt())
         {
-            return Driver.checkPhone(value);
-        }
+            int choice = sc.nextInt();
+            sc.nextLine();
 
-        return Driver.checkText(label, value, max);
-    }
-
-    // [REMOVED] ask(String): now Input.ask, used through the static import at the top
-
-    // Returns -1 when the input is not a number (same behaviour as Main.readChoice)
-    private int readChoice()
-    {
-        try {
-            return Integer.parseInt(sc.nextLine().trim());
-        } catch (NumberFormatException e)
+            return choice;
+        } else
         {
-            return -1;
+            return 0;
         }
     }
-
-    private String askRequired(String label, int max)
-    {
-        while (true)
-        {
-            String value = ask(label + ": ");
-            String error = fieldError(label, value, max);
-
-            if (error == null)
-            {
-                return value;
-            }
-
-            System.out.println(error + " Please try again.");
-        }
-    }
-
-    // Enter keeps the saved value
-    private String askEdit(String label, String current, int max)
-    {
-        while (true)
-        {
-            String value = ask(label + " [" + current + "]: ");
-
-            if (value.isEmpty())
-            {
-                return current;
-            }
-
-            String error = fieldError(label, value, max);
-
-            if (error == null)
-            {
-                return value;
-            }
-
-            System.out.println(error + " Please try again.");
-        }
-    }
-
-    // current == null: required (registration). Otherwise Enter keeps the saved date (correction).
-    private LocalDate askBirthdate(LocalDate current)
-    {
-        while (true)
-        {
-            String prompt = "Birth date (YYYY-MM-DD) [" + current + "]: ";
-
-            if (current == null)
-            {
-                prompt = "Birth date (YYYY-MM-DD): ";
-            }
-
-            String value = ask(prompt);
-
-            if (value.isEmpty() && current != null)
-            {
-                return current;
-            }
-
-            try {
-                return Driver.parseBirthdate(value);
-            } catch (IllegalArgumentException e)
-            {
-                System.out.println(e.getMessage() + " Please try again.");
-            }
-        }
-    }
-
-    // [MOVED to Input] askDate, askMenu, askMinimum and confirm are shared now.
-    // See the Input.xxx calls above for how they are used.
-
 }
