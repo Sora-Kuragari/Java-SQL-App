@@ -1,5 +1,4 @@
 *.class
 *.beforefix
-.idea/
-.out/
+out/
 *.iml

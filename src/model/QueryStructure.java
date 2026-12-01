@@ -28,7 +28,7 @@ public class QueryStructure
 
     // Condition {Table} {ON / WHERE / HAVING} {AND / OR} { condition = value }
     public static record Condition(String table, ClauseType where, String operator, Statement condition) {}
- 
+
     // Order {Column} {ASC / DESC}
     public static record Order(String column, String sort) {}
 
@@ -46,6 +46,9 @@ public class QueryStructure
     // ORDER BY
     public Set<Order> orderTable = new LinkedHashSet<>();
 
+    // FOR UPDATE (locking read, only meaningful inside a transaction)
+    public boolean lockForUpdate = false;
+
     // RESULTS
     public String queryString;
     public List<Map<String, String>> resultTable = new ArrayList<>();
@@ -62,9 +65,6 @@ public class QueryStructure
         if (!selectColumn.contains(statement))
         {
             selectColumn.add(statement);
-        } else
-        {
-            System.out.println("The statement is already added");
         }
     }
 
@@ -81,9 +81,6 @@ public class QueryStructure
         if (!fromTable.contains(table))
         {
             fromTable.add(table);
-        } else
-        {
-            System.out.println("The table is already added");
         }
     }
 
@@ -101,9 +98,6 @@ public class QueryStructure
         if (!whereCondition.contains(conditions))
         {
             whereCondition.add(conditions);
-        } else
-        {
-            System.out.println("The Condition is already added");
         }
     }
 
@@ -116,9 +110,6 @@ public class QueryStructure
         if (!groupColumn.contains(group))
         {
             groupColumn.add(group);
-        } else
-        {
-            System.out.println("The Group is already added");
         }
     }
 
@@ -134,9 +125,6 @@ public class QueryStructure
         if (!orderTable.contains(order))
         {
             orderTable.add(order);
-        } else
-        {
-            System.out.println("The Order is already added");
         }
     }
 

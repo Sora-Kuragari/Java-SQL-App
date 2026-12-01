@@ -22,7 +22,10 @@ public class Main {
         DB.login(username, password);
         /* END */
 
+        VehicleView vehicleView = new VehicleView();
         DriverView driverView = new DriverView();  
+        CitationView citationView = new CitationView();
+        IncidentView incidentView = new IncidentView();
         boolean running = true;
 
         while (running)
@@ -32,19 +35,19 @@ public class Main {
             switch (readChoice())
             {
                 case 1:
-                    System.out.println("MEMBER 1 work! (Vehicle and dispatch)");
+                    vehicleView.menu();
                     break;
                 case 2:
-                    driverView.menu();  
+                    driverView.DriverMenu();  
                     break;
                 case 3:
-                    System.out.println("MEMBER 3 work! (Incident and involvement)");
+                    incidentView.menu();
                     break;
                 case 4:
-                    System.out.println("MEMBER 4 work! (Citation and settlement)");
+                    citationView.CitationMenu();
                     break;
                 case 5:
-                    System.out.println("REPORTS work!");
+                    reportsMenu(vehicleView, driverView, citationView, incidentView);
                     break;
                 case 0:
                     running = false;
@@ -86,6 +89,43 @@ public class Main {
         } catch (NumberFormatException e)
         {
             return -1;
+        }
+    }
+
+    private static void reportsMenu(VehicleView vehicleView, DriverView driverView, CitationView citationView, IncidentView incidentView)
+    {
+        boolean back = false;
+        while (!back)
+        {
+            System.out.println();
+            System.out.println("=== Reports ===");
+            System.out.println("[1] - Report 1: Vehicle Incident Involvement");
+            System.out.println("[2] - Report 2: Driver Citation Summary");
+            System.out.println("[3] - Report 3: Barangay Incident Summary (Member 3)");
+            System.out.println("[4] - Report 4: Citation Settlement Summary (Member 4)");
+            System.out.println("[0] - Back to main menu");
+            System.out.print("Enter a number: ");
+
+            switch (readChoice())
+            {
+                case 1:
+                    vehicleView.report();
+                    break;
+                case 2:
+                    driverView.generateReport();
+                    break;
+                case 3:
+                    incidentView.report();
+                    break;
+                case 4:
+                    citationView.report();
+                    break;
+                case 0:
+                    back = true;
+                    break;
+                default:
+                    System.out.println("Invalid choice. Enter a number from the menu.");
+            }
         }
     }
 

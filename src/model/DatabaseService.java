@@ -21,7 +21,7 @@ public class DatabaseService {
     private Connection getConnection(String user, String password) throws SQLException
     {
         return DriverManager.getConnection(
-            "jdbc:mysql://localhost:3306/G03_vehincident", user, password);
+                "jdbc:mysql://localhost:3306/G03_vehincident", user, password);
     }
 
     public void closeConnection() throws SQLException
@@ -29,7 +29,7 @@ public class DatabaseService {
         connection.close();
     }
 
-    
+
     public boolean getQuery(QueryStructure query)
     {
         StringBuilder stringQuery = new StringBuilder();
@@ -318,6 +318,11 @@ public class DatabaseService {
             }
         }
 
+        if (query.lockForUpdate)
+        {
+            stringQuery.append(" FOR UPDATE");
+        }
+
         stringQuery.append(";");
 
         String finalQuery = stringQuery.toString();
@@ -327,7 +332,7 @@ public class DatabaseService {
         // System.out.println(finalQuery);
 
         try (
-            PreparedStatement stmt = connection.prepareStatement(finalQuery)
+                PreparedStatement stmt = connection.prepareStatement(finalQuery)
         )
         {
 
@@ -352,8 +357,8 @@ public class DatabaseService {
                     for (int i = 1; i <= resultsMetaData.getColumnCount(); i++)
                     {
                         data.put(
-                            resultsMetaData.getColumnLabel(i),
-                            results.getString(i)
+                                resultsMetaData.getColumnLabel(i),
+                                results.getString(i)
                         );
                     }
 
@@ -439,7 +444,7 @@ public class DatabaseService {
         String finalString = statement.toString();
 
         try (
-            PreparedStatement stmt = connection.prepareStatement(finalString);
+                PreparedStatement stmt = connection.prepareStatement(finalString);
         )
         {
 
@@ -503,7 +508,7 @@ public class DatabaseService {
             }
 
             statement.append(condition.column()).append(" ").append(condition.operator());
-            
+
             if (condition.operator().equals("IN"))
             {
                 statement.append("( ");
@@ -525,14 +530,14 @@ public class DatabaseService {
             {
                 statement.append(" ? ");
             }
-            
+
             isFirst = false;
         }
 
         String finalString = statement.toString();
 
         try (
-            PreparedStatement stmt = connection.prepareStatement(finalString);
+                PreparedStatement stmt = connection.prepareStatement(finalString);
         )
         {
             int i = 1;
@@ -568,7 +573,7 @@ public class DatabaseService {
         return true;
     }
 
-    
+
     /**
      * Delete a record
      * @param table - Name of the table where a record will be deleted
@@ -625,7 +630,7 @@ public class DatabaseService {
         String finalString = statement.toString();
 
         try (
-            PreparedStatement stmt = connection.prepareStatement(finalString);
+                PreparedStatement stmt = connection.prepareStatement(finalString);
         )
         {
             int i = 1;
@@ -652,6 +657,147 @@ public class DatabaseService {
         }
 
         return true;
+    }
+
+    /**
+     * starts a database transaction (turns off auto-commit).
+     * it pairs every call with commit() or rollback().
+     */
+    public boolean beginTransaction()
+    {
+        try
+        {
+            connection.setAutoCommit(false);
+            return true;
+        } catch (SQLException e)
+        {
+            System.out.println("ERROR: " + e);
+            return false;
+        }
+    }
+
+    /**
+     * commits the current transaction and restores auto-commit.
+     */
+    public boolean commit()
+    {
+        try
+        {
+            connection.commit();
+            return true;
+        } catch (SQLException e)
+        {
+            System.out.println("ERROR: " + e);
+            return false;
+        } finally
+        {
+            restoreAutoCommit();
+        }
+    }
+
+    /**
+     * rolls back the current transaction and restores auto-commit.
+     */
+    public void rollback()
+    {
+        try
+        {
+            connection.rollback();
+        } catch (SQLException e)
+        {
+            System.out.println("ERROR: " + e);
+        } finally
+        {
+            restoreAutoCommit();
+        }
+    }
+
+    private void restoreAutoCommit()
+    {
+        try
+        {
+            connection.setAutoCommit(true);
+        } catch (SQLException e)
+        {
+            System.out.println("ERROR: " + e);
+        }
+    }
+
+    /**
+     * inserts a new record and returns its AUTO_INCREMENT key (e.g., owner.ownerid),
+     * or -1 if the insert failed or no key was generated.
+     */
+    public int addRecordReturningId(String table, Map<String, String> insert)
+    {
+        if (insert.isEmpty())
+        {
+            return -1;
+        }
+
+        boolean isFirst = true;
+
+        List<String> columns = new ArrayList<>();
+        List<String> values = new ArrayList<>();
+
+        for (Map.Entry<String, String> entry : insert.entrySet())
+        {
+            columns.add(entry.getKey());
+            values.add(entry.getValue());
+        }
+
+        StringBuilder statement = new StringBuilder();
+        statement.append("INSERT INTO ").append(table).append(" ( ");
+
+        for (String str : columns)
+        {
+            if (!isFirst)
+            {
+                statement.append(" , ");
+            }
+            statement.append(str);
+            isFirst = false;
+        }
+
+        statement.append(" ) VALUES ( ");
+
+        isFirst = true;
+        for (int i = 0; i < values.size(); i++)
+        {
+            if (!isFirst)
+            {
+                statement.append(" , ");
+            }
+            statement.append("?");
+            isFirst = false;
+        }
+
+        statement.append(" )");
+
+        try (
+                PreparedStatement stmt = connection.prepareStatement(
+                        statement.toString(), java.sql.Statement.RETURN_GENERATED_KEYS)
+        )
+        {
+            for (int i = 0; i < values.size(); i++)
+            {
+                stmt.setString(i + 1, values.get(i));
+            }
+
+            stmt.executeUpdate();
+
+            try (ResultSet keys = stmt.getGeneratedKeys())
+            {
+                if (keys.next())
+                {
+                    return keys.getInt(1);
+                }
+            }
+        } catch (Exception e)
+        {
+            System.out.println("ERROR: " + e);
+        }
+
+        return -1;
     }
 
 
