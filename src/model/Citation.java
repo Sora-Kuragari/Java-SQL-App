@@ -199,7 +199,7 @@ public class Citation {
 
         protected boolean oneFilterOnly()
         {
-            return true;
+            return false;
         }
     };
 
@@ -264,7 +264,7 @@ public class Citation {
         // Spec says license number OR name OR phone: one filter is enough
         protected boolean oneFilterOnly()
         {
-            return true;
+            return false;
         }
     };
 
@@ -280,8 +280,8 @@ public class Citation {
         {
             return List.of(
                 new Filter("Incident Number (the complete number)", "i.incno", true),
-                Filter.from("Occurrence Date (After)", "i.occurat"),
-                Filter.until("Occurrence Date (Before)", "i.occurat"),
+                Filter.from("Occurrence Date (Start)", "i.occurat"),
+                Filter.until("Occurrence Date (End)", "i.occurat"),
                 new Filter("Barangay Code (the complete number)", "i.brgycode", true),
                 new Filter("Location (any part of the location)", "i.location", false),
                 Filter.choice("Incident Type", "i.inctype", "Collision", "PropertyDamage", "SingleVehicle"),
@@ -316,7 +316,7 @@ public class Citation {
 
         protected boolean oneFilterOnly()
         {
-            return true;
+            return false;
         }
     };
 
@@ -369,7 +369,7 @@ public class Citation {
 
         protected boolean oneFilterOnly()
         {
-            return true;
+            return false;
         }
     };
 
@@ -418,10 +418,68 @@ public class Citation {
 
         protected boolean oneFilterOnly()
         {
-            return true;
+            return false;
         }
     };
 
+
+    public static RecordSearch<Map<String, String>> reportSearch = new RecordSearch<>()
+    {
+
+        protected String title()
+        {
+            return "reports";
+        }
+
+        protected List<Filter> filters()
+        {
+            return List.of(
+                Filter.from("Occurrence Date (Start)", "i.occurat"),
+                Filter.until("Occurrence Date (End)", "i.occurat"),
+                Filter.choice("Vehicle Class", "v.vehclass", "ForHire", "Private"),
+                Filter.choice("Violation Type", "c.violtype", "Obstruction", "IllegalParking", "SignDisregard"),
+                Filter.choice("Payment Method", "c.paymeth", "Cash", "Electronic"),
+                new Filter("Minimum collection(the complete number)", "i.licno", false)
+            );
+        }
+
+        protected void configure(QueryStructure q)
+        {
+            q.addSelect("i.occurat");
+            q.addSelect("v.vehclass");
+            
+            q.addTable("involvement", "i", JoinType.JOIN);
+
+            q.addOrder("i.incno", "ASC");
+            q.addOrder("i.plateno", "ASC");
+            q.addOrder("i.licno", "ASC");
+        }
+
+        protected Map<String, String> fromRow(Map<String, String> row)
+        {
+            return row;
+        }
+
+        protected String[] headers()
+        {
+            return new String[] { "Incident Number", "Plate Number", "License Number", "Role", "Remarks", "Dispatch Number"};
+        }
+
+        protected String[] cells(Map<String, String> r)
+        {
+            return new String[] { cell(r,"incno"), cell(r,"plateno"), cell(r,"licno"), cell(r,"role"), cell(r,"remarks"), cell(r,"dispno") };
+        }
+
+        protected boolean oneFilterOnly()
+        {
+            return false;
+        }
+
+        protected boolean inputRequired()
+        {
+            return true;
+        }
+    };
 
 
 }

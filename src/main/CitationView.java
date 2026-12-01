@@ -59,7 +59,7 @@ public class CitationView{
 
                         break;
                     case 3:
-
+                        generateReport();
                         break;
                     case 4:
                         out = true;
@@ -705,6 +705,10 @@ public class CitationView{
 
     }
 
+    public void generateReport()
+    {
+
+    }
 
 
     /* HELPER */

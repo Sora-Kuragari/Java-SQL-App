@@ -238,6 +238,11 @@ public abstract class RecordSearch<T> {
         return false;
     }
 
+    protected boolean inputRequired()
+    {
+        return false;
+    }
+
     /* ------------------------------------------------------------------ */
     /* HELPERS FOR SUBCLASSES                                             */
     /* ------------------------------------------------------------------ */
@@ -382,7 +387,7 @@ public abstract class RecordSearch<T> {
             System.out.println("Fill in ONE filter (press Enter to skip to the next one). All blank = everything.");
         } else
         {
-            System.out.println("Leave a filter blank to skip it (all blank = everything). Type /cancel to stop.");
+            System.out.println("Leave a filter blank to skip it (all blank = everything).");
         }
 
         List<Filter> fs = filters();
@@ -414,7 +419,7 @@ public abstract class RecordSearch<T> {
         return select(found);
     }
 
-    private List<String> askFilters(List<Filter> fs)
+    public List<String> askFilters(List<Filter> fs)
     {
         String[] values = new String[fs.size()];
         int i = 0;
@@ -435,11 +440,19 @@ public abstract class RecordSearch<T> {
                 default:
                     values[i] = Input.ask(f.label() + ": ");
             }
+
             // stop asking as soon as one filter has a value
             if (oneFilterOnly() && !values[i].isEmpty())
             {
                 for (int j = i + 1; j < values.length; j++) values[j] = "";
                 break;
+            }
+
+            // Repeat when value is required
+            if (inputRequired() && values[i].isEmpty() && f.kind() != Kind.CHOICE)
+            {
+                System.out.println("Cannot be empty.");
+                continue;
             }
 
             // A period must not end before it starts: ask the start date again
