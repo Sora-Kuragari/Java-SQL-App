@@ -578,7 +578,7 @@ public class DriverView {
     /* ------------------------------------------------------------------ */
 
 
-    private void generateReport()
+    public void generateReport()
     {
         System.out.println();
         System.out.println("=== Report 2: Driver Citation Summary ===");
