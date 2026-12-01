@@ -117,7 +117,7 @@ public class DatabaseService {
 
                             if (!isFirstOn)
                             {
-                                stringQuery.append(con.operator()).append(" ");
+                                stringQuery.append(" ").append(con.operator()).append(" ");
                             } else
                             {
                                 stringQuery.append(" ON ");
