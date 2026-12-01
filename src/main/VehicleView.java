@@ -197,6 +197,58 @@ public class VehicleView {
         }
 
     };
+    /** Used when registering a vehicle: pick an existing owner/operator. */
+    private final RecordSearch<Map<String, String>> ownerSearch = new RecordSearch<>() {
+
+        protected String title()
+        {
+            return "owners";
+        }
+
+        protected List<Filter> filters()
+        {
+            return List.of(
+                    Filter.like("Owner name (any part)", "o.ownname"),
+                    Filter.like("Owner phone (any part)", "o.ownphone"),
+                    Filter.exact("Owner ID (complete)", "o.ownerid"));
+        }
+
+        protected void configure(QueryStructure q)
+        {
+            q.addTable("owner", "o", JoinType.JOIN);
+            q.addSelect("o.ownerid");
+            q.addSelect("o.ownname");
+            q.addSelect("o.ownphone");
+            q.addSelect("o.ownaddr");
+            q.addOrder("o.ownname", "ASC");
+            q.addOrder("o.ownerid", "ASC");
+        }
+
+        protected Map<String, String> fromRow(Map<String, String> row)
+        {
+            return row;
+        }
+
+        protected String[] headers()
+        {
+            return new String[] { "ID", "Name", "Phone", "Address" };
+        }
+
+        protected String[] cells(Map<String, String> r)
+        {
+            return new String[] {
+                    r.get("ownerid"),
+                    r.get("ownname"),
+                    r.get("ownphone"),
+                    r.get("ownaddr")
+            };
+        }
+
+        protected boolean oneFilterOnly()
+        {
+            return true;
+        }
+    };
 
     private static final String PLATE_PREFIX = "G03-";
 
@@ -269,7 +321,6 @@ public class VehicleView {
             System.out.println("[3] - Correct a vehicle's details");
             System.out.println("[4] - Delete a vehicle");
             System.out.println("[5] - Supporting workflow: Dispatch verifications (ForHire)");
-            System.out.println("[6] - Report 1: Vehicle Incident Involvement");
             System.out.println("[0] - Back to main menu");
             System.out.print("Enter a number: ");
 
@@ -290,9 +341,6 @@ public class VehicleView {
                         break;
                     case 5:
                         dispatchMenu();
-                        break;
-                    case 6:
-                        report();
                         break;
                     case 0:
                         back = true;
@@ -900,12 +948,13 @@ public class VehicleView {
         System.out.println("Selected ForHire vehicle: " + v.plateno + " (" + v.ownname + ", Fleet " + v.fleetno + ")");
         System.out.println("Step 2 of 2: enter verification details. Type /cancel to stop.");
 
-        String dispno        = askRequired("Dispatch reference (e.g. D25009001)", Dispatch.MAX_DISPNO, false);
-        if (dispatchNoExists(dispno))
+        String dispno = nextDispatchNo(false);   // preview only; the real one is assigned on save
+        if (dispno == null)
         {
-            System.out.println("Dispatch reference " + dispno + " already exists (or could not be checked). Nothing was saved.");
+            System.out.println("Could not generate a dispatch reference. Nothing was saved.");
             return;
         }
+        System.out.println("Dispatch reference will be assigned automatically (next: " + dispno + ").");
         String runref        = askRequired("Operator run reference", Dispatch.MAX_RUNREF, false);
         LocalDateTime departs = askDateTime("Reported departure (YYYY-MM-DD HH:MM)", null);
         String origin        = askRequired("Reported origin", Dispatch.MAX_ORIGIN, false);
@@ -936,12 +985,41 @@ public class VehicleView {
             return;
         }
 
-        if (db.addRecord("dispatches", d.toRecord()))
+        if (!db.beginTransaction())
         {
-            System.out.println("Dispatch verification " + d.dispno + " was recorded.");
-        } else
+            System.out.println("Could not start transaction. Nothing was saved.");
+            return;
+        }
+
+        try {
+            String finalNo = nextDispatchNo(true);   // locks the D25 range until commit/rollback
+            if (finalNo == null)
+            {
+                db.rollback();
+                System.out.println("Could not generate a dispatch reference. Nothing was saved.");
+                return;
+            }
+
+            Dispatch toSave = new Dispatch(finalNo, v.plateno, runref, departs, origin, dest, confat);
+
+            if (!db.addRecord("dispatches", toSave.toRecord()))
+            {
+                db.rollback();
+                System.out.println("The dispatch verification was NOT saved (see database message above).");
+                return;
+            }
+
+            if (db.commit())
+            {
+                System.out.println("Dispatch verification " + toSave.dispno + " was recorded.");
+            } else
+            {
+                System.out.println("Commit failed. Nothing was saved.");
+            }
+        } catch (Exception e)
         {
-            System.out.println("The dispatch verification was NOT saved (see database message above).");
+            db.rollback();
+            System.out.println("Unexpected error: " + e.getMessage());
         }
     }
 
@@ -1231,41 +1309,7 @@ public class VehicleView {
 
     private Map<String, String> pickExistingOwner()
     {
-        String term = ask("Search owner name (or press Enter to list all): ").trim();
-
-        QueryStructure q = new QueryStructure();
-        q.addTable("owner", "o", JoinType.JOIN);
-        q.addSelect("o.ownerid");
-        q.addSelect("o.ownname");
-        q.addSelect("o.ownphone");
-        q.addSelect("o.ownaddr");
-        if (!term.isEmpty())
-        {
-            q.addCondition(null, ClauseType.WHERE, "AND", new Statement("o.ownname", "LIKE", List.of("%" + escapeLike(term) + "%")));
-        }
-        q.addOrder("o.ownname", "ASC");
-        q.addOrder("o.ownerid", "ASC");
-
-        if (!db.getQuery(q) || q.resultTable.isEmpty())
-        {
-            System.out.println("No matching owners found.");
-            return null;
-        }
-
-        int limit = Math.min(q.resultTable.size(), 15);
-        for (int i = 0; i < limit; i++)
-        {
-            Map<String, String> r = q.resultTable.get(i);
-            System.out.printf("  [%d] #%s %s | %s | %s%n",
-                    i + 1, r.get("ownerid"), r.get("ownname"), r.get("ownphone"), cut(r.get("ownaddr"), 30));
-        }
-        if (q.resultTable.size() > limit)
-        {
-            System.out.println("Showing the first " + limit + " of " + q.resultTable.size()
-                    + " owners. Cancel and search with a longer name to narrow the list.");
-        }
-        int pick = Input.askMenu("Select an owner (1-" + limit + "): ", limit);
-        return q.resultTable.get(pick - 1);
+        return ownerSearch.find("Select an owner / operator");
     }
 
     private boolean fleetExistsForOperator(int ownerid, String fleetno, String excludePlate)
@@ -1320,6 +1364,34 @@ public class VehicleView {
             return true;
         }
         return !q.resultTable.isEmpty();
+    }
+    private static final String DISPATCH_PREFIX = "D25";
+
+    /**
+     * Returns the next free dispatch reference (e.g. D25009002), or null on failure / overflow.
+     * Pass lock = true inside a transaction so two users can't get the same number.
+     */
+    private String nextDispatchNo(boolean lock)
+    {
+        QueryStructure q = new QueryStructure();
+        q.addTable("dispatches", "dp", JoinType.JOIN);
+        q.addSelect("MAX(CAST(SUBSTRING(dp.dispno, " + (DISPATCH_PREFIX.length() + 1) + ") AS UNSIGNED)) AS maxno");
+        q.addCondition(null, ClauseType.WHERE, "AND",
+                new Statement("dp.dispno", "LIKE", List.of(DISPATCH_PREFIX + "%")));
+        q.lockForUpdate = lock;
+
+        if (!db.getQuery(q) || q.resultTable.isEmpty())
+        {
+            return null;
+        }
+
+        String raw = q.resultTable.get(0).get("maxno");   // null when no D25 references exist yet
+        int next = (raw == null ? 0 : Integer.parseInt(raw)) + 1;
+        if (next > 999999)
+        {
+            return null;
+        }
+        return String.format("%s%06d", DISPATCH_PREFIX, next);
     }
 
     private int countOwnerVehicles(int ownerid)
