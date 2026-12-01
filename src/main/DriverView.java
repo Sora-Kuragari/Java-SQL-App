@@ -92,7 +92,7 @@ public class DriverView {
             System.out.println("[0] - Back to main menu");
             System.out.println("=========================================");
             System.out.print("Enter your choice: ");
-    
+
             if (sc.hasNextInt())
             {
                 choice = sc.nextInt();
@@ -120,7 +120,7 @@ public class DriverView {
                     case 0:
                         out = true;
                         break;
-                
+
                     default:
                         System.out.println("Invalid Input.");
                         break;
@@ -149,47 +149,47 @@ public class DriverView {
         } else
         {
             System.out.println("=[ Registering new Driver ]=");
-    
+
             System.out.print("Enter a name: ");
             String name = sc.nextLine();
-    
+
             if (name.isBlank() || name.isEmpty())
             {
                 System.out.println("Name cannot be empty.");
                 return null;
             }
-    
+
             System.out.print("Enter a birthdate (yyyy-MM-dd): ");
             String date = sc.nextLine();
-    
+
             if (date.matches("\\d{4}-\\d{2}-\\d{2}")) {
-    
+
                 String[] dateSlice1 = date.split("-");
-    
+
                 LocalDate date1 = LocalDate.of(
-                    Integer.parseInt(dateSlice1[0]), Integer.parseInt(dateSlice1[1]), Integer.parseInt(dateSlice1[2])
+                        Integer.parseInt(dateSlice1[0]), Integer.parseInt(dateSlice1[1]), Integer.parseInt(dateSlice1[2])
                 );
-    
+
                 if (date1.isBefore(LocalDate.now()))
                 {
-    
+
                     System.out.print("Enter a phone number (ex. 09123456789): ");
                     String phone = sc.nextLine();
-    
+
                     if (phone.length() == 11 && !(phone.matches(".*[a-zA-Z].*")))
                     {
-                        
+
                         System.out.print("Enter an address: ");
                         String add = sc.nextLine();
-    
+
                         String no = Driver.generateID("licno", "drivers");
-    
+
                         driverData.put("licno", no);
                         driverData.put("fullname", name);
                         driverData.put("birthdt", date);
                         driverData.put("phone", phone);
                         driverData.put("address", add);
-    
+
                         /* SHOW */
                         System.out.println();
                         System.out.println("=========================================");
@@ -206,24 +206,24 @@ public class DriverView {
                         System.out.println("[2] - No");
                         System.out.println("=========================================");
                         System.out.print("Enter your choice: ");
-    
+
                         int choice = getChoice();
-    
+
                         if (choice == 1)
                         {
                             Main.DB.addRecord("drivers", driverData);
-    
+
                             System.out.println("\n\nSuccessfully registered new Driver\n");
-    
+
                             return new Driver(driverData);
                         }
-    
-    
+
+
                     } else
                     {
                         System.out.println("Invalid Format!");
                     }
-    
+
                 } else
                 {
                     System.out.println("Date cannot be in the future");
@@ -265,7 +265,7 @@ public class DriverView {
             System.out.println("[2] - Delete Driver");
             System.out.println("[0] - Return");
             System.out.print("Enter your choice: ");
-    
+
             if (sc.hasNextInt())
             {
                 choice = sc.nextInt();
@@ -283,7 +283,7 @@ public class DriverView {
                     case 0:
                         out = true;
                         break;
-                
+
                     default:
                         System.out.println("Invalid Input.");
                         break;
@@ -366,13 +366,13 @@ public class DriverView {
                 case 2:
                     System.out.print("Enter new birthdate (yyyy-MM-dd): ");
                     String date = sc.nextLine();
-                    
+
                     if (date.matches("\\d{4}-\\d{2}-\\d{2}") ) {
 
                         String[] dateSlice1 = date.split("-");
 
                         LocalDate date1 = LocalDate.of(
-                            Integer.parseInt(dateSlice1[0]), Integer.parseInt(dateSlice1[1]), Integer.parseInt(dateSlice1[2])
+                                Integer.parseInt(dateSlice1[0]), Integer.parseInt(dateSlice1[1]), Integer.parseInt(dateSlice1[2])
                         );
 
                         if (date1.isBefore(LocalDate.now()))
@@ -486,7 +486,7 @@ public class DriverView {
                 case 0:
                     out = true;
                     break;
-            
+
                 default:
                     break;
             }
@@ -532,7 +532,7 @@ public class DriverView {
 
             if (choice == 1)
             {
-                    
+
                 System.out.println("=========================================");
                 System.out.println("You are about to permanently delete this driver record");
                 System.out.print("Enter the License Number to Confirm: ");
@@ -607,7 +607,7 @@ public class DriverView {
         }
 
         // Status: exactly one
-        Citation.citation[] statuses = Citation.citation.values();
+        Citation.status[] statuses = Citation.status.values();
 
         System.out.println("Citation status (enter a number, one status only):");
         for (int i = 0; i < statuses.length; i++)
@@ -615,7 +615,7 @@ public class DriverView {
             System.out.println("  [" + (i + 1) + "] " + statuses[i]);
         }
 
-        Citation.citation status = statuses[Input.askMenu("Enter a number: ", statuses.length) - 1];
+        Citation.status status = statuses[Input.askMenu("Enter a number: ", statuses.length) - 1];
 
         // SHARED: Input.askMinimum(prompt) reads an optional whole number. Blank returns 0 (= no minimum).
         int minimum = Input.askMinimum("Minimum citations per driver (press Enter for no minimum): ");
@@ -718,7 +718,7 @@ public class DriverView {
                 + " | Total assessed: " + pesos(totalAmount));
     }
 
-    private String amountMeaning(Citation.citation status)
+    private String amountMeaning(Citation.status status)
     {
         switch (status)
         {
