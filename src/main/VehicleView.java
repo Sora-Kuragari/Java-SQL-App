@@ -59,7 +59,8 @@ public class VehicleView {
 
         protected String[] headers()
         {
-            return new String[] { "Plate", "Make", "Model", "Category", "Current owner", "Fleet #" };
+            return new String[] { "Plate", "Make", "Model", "Category", "Current owner",
+                    "Fleet #", "Use purpose", "Parking address" };
         }
 
         protected String[] cells(Vehicle v)
@@ -70,14 +71,17 @@ public class VehicleView {
                     v.model,
                     v.vehclass.name(),
                     v.ownname,
-                    v.fleetno != null ? v.fleetno : "-"
+                    v.fleetno != null ? v.fleetno : "-",
+                    v.usepurp != null ? v.usepurp.name() : "-",
+                    v.parkaddr != null ? v.parkaddr : "-"
             };
         }
 
         protected boolean oneFilterOnly()
         {
-            return false;
+            return true;
         }
+
     };
 
     /** Restricted to ForHire vehicles only (Private vehicles never appear). */
@@ -126,10 +130,6 @@ public class VehicleView {
             };
         }
 
-        protected boolean oneFilterOnly()
-        {
-            return false;
-        }
     };
 
     private final RecordSearch<Dispatch> dispatchSearch = new RecordSearch<>() {
@@ -191,10 +191,6 @@ public class VehicleView {
             };
         }
 
-        protected boolean oneFilterOnly()
-        {
-            return false;
-        }
     };
 
     private void configureVehicleQuery(QueryStructure q)
@@ -309,6 +305,11 @@ public class VehicleView {
             {
                 System.out.println("Related dispatch verifications (" + dispatches.size() + "):");
                 dispatchSearch.printTable(dispatches, 0, Math.min(dispatches.size(), 15));
+                if (dispatches.size() > 15)
+                {
+                    System.out.println("Showing the first 15 of " + dispatches.size()
+                            + ". Use the dispatch search to see the rest.");
+                }
             }
         }
     }
@@ -490,6 +491,31 @@ public class VehicleView {
     /* VEHICLE MANAGEMENT: CORRECT                                        */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * Re-reads one vehicle with SELECT ... FOR UPDATE. Must be called inside a transaction.
+     * Returns null if the query failed, or an empty list if the vehicle no longer exists.
+     */
+    private List<Vehicle> lockVehicleForUpdate(String plateno)
+    {
+        QueryStructure q = new QueryStructure();
+        configureVehicleQuery(q);
+        q.addCondition(null, ClauseType.WHERE, "AND",
+                new Statement("v.plateno", "=", List.of(plateno)));
+        q.lockForUpdate = true;
+
+        if (!db.getQuery(q))
+        {
+            return null;
+        }
+
+        List<Vehicle> out = new java.util.ArrayList<>();
+        for (Map<String, String> row : q.resultTable)
+        {
+            out.add(Vehicle.fromRow(row));
+        }
+        return out;
+    }
+
     private void correctVehicle()
     {
         Vehicle current = vehicleSearch.find("Correct a vehicle's details");
@@ -501,12 +527,23 @@ public class VehicleView {
         int invCount  = countVehicleReferences("involvement", "i", current.plateno);
         int citCount  = countVehicleReferences("citations", "c", current.plateno);
         int dispCount = countVehicleReferences("dispatches", "d", current.plateno);
+        if (invCount < 0 || citCount < 0 || dispCount < 0)
+        {
+            System.out.println("Could not check related records. Nothing was changed.");
+            return;
+        }
         boolean hasRefs = (invCount > 0 || citCount > 0 || dispCount > 0);
 
         System.out.println();
         System.out.println("Saved values (plate number is protected and cannot be changed):");
         showVehicle(current);
         System.out.println("Note: owner updates overwrite current registration details, not historical ownership.");
+        int ownerVehicles = countOwnerVehicles(current.ownerid);
+        if (ownerVehicles > 1)
+        {
+            System.out.println("Note: this owner is linked to " + ownerVehicles
+                    + " vehicles. Changing owner details here changes them for all of those vehicles.");
+        }
         if (hasRefs)
         {
             System.out.println("Note: category change is blocked because this vehicle is referenced by existing records.");
@@ -583,14 +620,6 @@ public class VehicleView {
             return;
         }
 
-        // Concurrency check: re-read before committing changes
-        List<Vehicle> beforeSave = vehicleSearch.query(List.of(current.plateno, "", "", ""));
-        if (beforeSave == null || beforeSave.isEmpty() || !beforeSave.get(0).sameValues(current))
-        {
-            System.out.println("NOT saved: someone else modified or removed this vehicle after you loaded it.");
-            return;
-        }
-
         if (!db.beginTransaction())
         {
             System.out.println("Could not start transaction. Nothing was saved.");
@@ -598,6 +627,22 @@ public class VehicleView {
         }
 
         try {
+            // Concurrency check: lock the vehicle, owner and subtype rows, then compare.
+            // The locks are held until commit/rollback, so no one can change them in between.
+            List<Vehicle> locked = lockVehicleForUpdate(current.plateno);
+            if (locked == null)
+            {
+                db.rollback();
+                System.out.println("Could not re-check the vehicle. Nothing was saved.");
+                return;
+            }
+            if (locked.isEmpty() || !locked.get(0).sameValues(current))
+            {
+                db.rollback();
+                System.out.println("NOT saved: someone else modified or removed this vehicle after you loaded it.");
+                return;
+            }
+
             // 1. Update owner if owner details changed
             if (!newOwnName.equals(current.ownname)
                     || !newOwnPhone.equals(current.ownphone)
@@ -813,44 +858,6 @@ public class VehicleView {
         showDispatch(chosen);
     }
 
-    private void searchDispatchesByDateRange()
-    {
-        System.out.println();
-        System.out.println("=== Search dispatches by departure date range ===");
-        Input.Period period = Input.askPeriod("Departure from", "Departure until, whole day included");
-
-        QueryStructure q = new QueryStructure();
-        q.addTable("dispatches", "dp", JoinType.JOIN);
-        q.addSelect("dp.dispno");
-        q.addSelect("dp.plateno");
-        q.addSelect("dp.runref");
-        q.addSelect("dp.departs");
-        q.addSelect("dp.origin");
-        q.addSelect("dp.dest");
-        q.addSelect("dp.confat");
-        q.addCondition(null, ClauseType.WHERE, "AND", new Statement("dp.departs", ">=", List.of(period.start().toString())));
-        q.addCondition(null, ClauseType.WHERE, "AND", new Statement("dp.departs", "<", List.of(period.end().plusDays(1).toString())));
-        q.addOrder("dp.departs", "DESC");
-        q.addOrder("dp.dispno", "ASC");
-
-        if (!db.getQuery(q))
-        {
-            System.out.println("Could not search dispatches.");
-            return;
-        }
-
-        if (q.resultTable.isEmpty())
-        {
-            System.out.println("No dispatch verifications found in that date range.");
-            System.out.println("Note: absence of a verification does not prove no operational run occurred.");
-            return;
-        }
-
-        List<Dispatch> list = q.resultTable.stream().map(Dispatch::fromRow).toList();
-        System.out.println(list.size() + " dispatch verification(s) found:");
-        dispatchSearch.printTable(list, 0, Math.min(list.size(), 15));
-    }
-
     private void addDispatch()
     {
         System.out.println();
@@ -868,6 +875,11 @@ public class VehicleView {
         System.out.println("Step 2 of 2: enter verification details. Type /cancel to stop.");
 
         String dispno        = askRequired("Dispatch reference (e.g. D25009001)", Dispatch.MAX_DISPNO, false);
+        if (dispatchNoExists(dispno))
+        {
+            System.out.println("Dispatch reference " + dispno + " already exists (or could not be checked). Nothing was saved.");
+            return;
+        }
         String runref        = askRequired("Operator run reference", Dispatch.MAX_RUNREF, false);
         LocalDateTime departs = askDateTime("Reported departure (YYYY-MM-DD HH:MM)", null);
         String origin        = askRequired("Reported origin", Dispatch.MAX_ORIGIN, false);
@@ -1093,7 +1105,7 @@ public class VehicleView {
         LocalDate start = period.start();
         LocalDate end   = period.end();
 
-        System.out.println("Vehicle category (enter a number):");
+        System.out.println("Vehicle category");
         System.out.println("  [1] Private");
         System.out.println("  [2] ForHire");
         System.out.println("  [3] All vehicles");
@@ -1128,7 +1140,7 @@ public class VehicleView {
         }
         if (!ownerFilter.isEmpty())
         {
-            q.addCondition(null, ClauseType.WHERE, "AND", new Statement("o.ownname", "LIKE", List.of("%" + ownerFilter + "%")));
+            q.addCondition(null, ClauseType.WHERE, "AND", new Statement("o.ownname", "LIKE", List.of("%" + escapeLike(ownerFilter) + "%")));
         }
 
         q.addGroup("v.plateno");
@@ -1203,7 +1215,7 @@ public class VehicleView {
         q.addSelect("o.ownaddr");
         if (!term.isEmpty())
         {
-            q.addCondition(null, ClauseType.WHERE, "AND", new Statement("o.ownname", "LIKE", List.of("%" + term + "%")));
+            q.addCondition(null, ClauseType.WHERE, "AND", new Statement("o.ownname", "LIKE", List.of("%" + escapeLike(term) + "%")));
         }
         q.addOrder("o.ownname", "ASC");
         q.addOrder("o.ownerid", "ASC");
@@ -1221,6 +1233,11 @@ public class VehicleView {
             System.out.printf("  [%d] #%s %s | %s | %s%n",
                     i + 1, r.get("ownerid"), r.get("ownname"), r.get("ownphone"), cut(r.get("ownaddr"), 30));
         }
+        if (q.resultTable.size() > limit)
+        {
+            System.out.println("Showing the first " + limit + " of " + q.resultTable.size()
+                    + " owners. Cancel and search with a longer name to narrow the list.");
+        }
         int pick = Input.askMenu("Select an owner (1-" + limit + "): ", limit);
         return q.resultTable.get(pick - 1);
     }
@@ -1236,7 +1253,12 @@ public class VehicleView {
         {
             q.addCondition(null, ClauseType.WHERE, "AND", new Statement("h.plateno", "!=", List.of(excludePlate)));
         }
-        return db.getQuery(q) && !q.resultTable.isEmpty();
+        if (!db.getQuery(q))
+        {
+            System.out.println("Could not check fleet references. Treating this as a conflict; nothing was saved.");
+            return true;
+        }
+        return !q.resultTable.isEmpty();
     }
 
     private boolean dispatchRunExists(String plateno, String runref, LocalDate depDate, String excludeDispno)
@@ -1252,7 +1274,45 @@ public class VehicleView {
         {
             q.addCondition(null, ClauseType.WHERE, "AND", new Statement("dp.dispno", "!=", List.of(excludeDispno)));
         }
-        return db.getQuery(q) && !q.resultTable.isEmpty();
+        if (!db.getQuery(q))
+        {
+            System.out.println("Could not check existing dispatches. Treating this as a conflict; nothing was saved.");
+            return true;
+        }
+        return !q.resultTable.isEmpty();
+    }
+
+    private boolean dispatchNoExists(String dispno)
+    {
+        QueryStructure q = new QueryStructure();
+        q.addTable("dispatches", "dp", JoinType.JOIN);
+        q.addSelect("dp.dispno");
+        q.addCondition(null, ClauseType.WHERE, "AND", new Statement("dp.dispno", "=", List.of(dispno)));
+        if (!db.getQuery(q))
+        {
+            System.out.println("Could not check existing dispatch references. Nothing was saved.");
+            return true;
+        }
+        return !q.resultTable.isEmpty();
+    }
+
+    private int countOwnerVehicles(int ownerid)
+    {
+        QueryStructure q = new QueryStructure();
+        q.addTable("vehicle", "v", JoinType.JOIN);
+        q.addSelect("COUNT(*) AS n");
+        q.addCondition(null, ClauseType.WHERE, "AND", new Statement("v.ownerid", "=", List.of(String.valueOf(ownerid))));
+        if (!db.getQuery(q) || q.resultTable.isEmpty())
+        {
+            return -1;
+        }
+        return Integer.parseInt(q.resultTable.get(0).get("n"));
+    }
+
+    // escapes \, % and _ so user input is matched literally in LIKE
+    private static String escapeLike(String raw)
+    {
+        return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private int countVehicleReferences(String table, String abbr, String plateno)

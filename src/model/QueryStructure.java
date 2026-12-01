@@ -28,7 +28,7 @@ public class QueryStructure
 
     // Condition {Table} {ON / WHERE / HAVING} {AND / OR} { condition = value }
     public static record Condition(String table, ClauseType where, String operator, Statement condition) {}
- 
+
     // Order {Column} {ASC / DESC}
     public static record Order(String column, String sort) {}
 
@@ -45,6 +45,9 @@ public class QueryStructure
     public Set<String> groupColumn = new LinkedHashSet<>();
     // ORDER BY
     public Set<Order> orderTable = new LinkedHashSet<>();
+
+    // FOR UPDATE (locking read, only meaningful inside a transaction)
+    public boolean lockForUpdate = false;
 
     // RESULTS
     public String queryString;

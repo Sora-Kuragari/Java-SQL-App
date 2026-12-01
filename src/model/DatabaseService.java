@@ -21,7 +21,7 @@ public class DatabaseService {
     private Connection getConnection(String user, String password) throws SQLException
     {
         return DriverManager.getConnection(
-            "jdbc:mysql://localhost:3306/G03_vehincident", user, password);
+                "jdbc:mysql://localhost:3306/G03_vehincident", user, password);
     }
 
     public void closeConnection() throws SQLException
@@ -29,7 +29,7 @@ public class DatabaseService {
         connection.close();
     }
 
-    
+
     public boolean getQuery(QueryStructure query)
     {
         StringBuilder stringQuery = new StringBuilder();
@@ -318,6 +318,11 @@ public class DatabaseService {
             }
         }
 
+        if (query.lockForUpdate)
+        {
+            stringQuery.append(" FOR UPDATE");
+        }
+
         stringQuery.append(";");
 
         String finalQuery = stringQuery.toString();
@@ -327,7 +332,7 @@ public class DatabaseService {
         // System.out.println(finalQuery);
 
         try (
-            PreparedStatement stmt = connection.prepareStatement(finalQuery)
+                PreparedStatement stmt = connection.prepareStatement(finalQuery)
         )
         {
 
@@ -352,8 +357,8 @@ public class DatabaseService {
                     for (int i = 1; i <= resultsMetaData.getColumnCount(); i++)
                     {
                         data.put(
-                            resultsMetaData.getColumnLabel(i),
-                            results.getString(i)
+                                resultsMetaData.getColumnLabel(i),
+                                results.getString(i)
                         );
                     }
 
@@ -439,7 +444,7 @@ public class DatabaseService {
         String finalString = statement.toString();
 
         try (
-            PreparedStatement stmt = connection.prepareStatement(finalString);
+                PreparedStatement stmt = connection.prepareStatement(finalString);
         )
         {
 
@@ -503,7 +508,7 @@ public class DatabaseService {
             }
 
             statement.append(condition.column()).append(" ").append(condition.operator());
-            
+
             if (condition.operator().equals("IN"))
             {
                 statement.append("( ");
@@ -525,14 +530,14 @@ public class DatabaseService {
             {
                 statement.append(" ? ");
             }
-            
+
             isFirst = false;
         }
 
         String finalString = statement.toString();
 
         try (
-            PreparedStatement stmt = connection.prepareStatement(finalString);
+                PreparedStatement stmt = connection.prepareStatement(finalString);
         )
         {
             int i = 1;
@@ -568,7 +573,7 @@ public class DatabaseService {
         return true;
     }
 
-    
+
     /**
      * Delete a record
      * @param table - Name of the table where a record will be deleted
@@ -625,7 +630,7 @@ public class DatabaseService {
         String finalString = statement.toString();
 
         try (
-            PreparedStatement stmt = connection.prepareStatement(finalString);
+                PreparedStatement stmt = connection.prepareStatement(finalString);
         )
         {
             int i = 1;
@@ -769,8 +774,8 @@ public class DatabaseService {
         statement.append(" )");
 
         try (
-            PreparedStatement stmt = connection.prepareStatement(
-                statement.toString(), java.sql.Statement.RETURN_GENERATED_KEYS)
+                PreparedStatement stmt = connection.prepareStatement(
+                        statement.toString(), java.sql.Statement.RETURN_GENERATED_KEYS)
         )
         {
             for (int i = 0; i < values.size(); i++)
