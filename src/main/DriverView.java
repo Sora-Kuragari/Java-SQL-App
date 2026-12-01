@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
+import static main.Input.ask;
+import static main.Input.cut;
 import model.Citation;
 import model.Driver;
 import model.QueryStructure;

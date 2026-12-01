@@ -47,7 +47,7 @@ public class Main {
                     citationView.CitationMenu();
                     break;
                 case 5:
-                    reportsMenu(vehicleView, driverView, incidentView);
+                    reportsMenu(vehicleView, driverView, citationView, incidentView);
                     break;
                 case 0:
                     running = false;
@@ -92,7 +92,7 @@ public class Main {
         }
     }
 
-    private static void reportsMenu(VehicleView vehicleView, DriverView driverView, IncidentView incidentView)
+    private static void reportsMenu(VehicleView vehicleView, DriverView driverView, CitationView citationView, IncidentView incidentView)
     {
         boolean back = false;
         while (!back)
@@ -118,7 +118,7 @@ public class Main {
                     incidentView.report();
                     break;
                 case 4:
-                    System.out.println("MEMBER 4 work!");
+                    citationView.report();
                     break;
                 case 0:
                     back = true;
