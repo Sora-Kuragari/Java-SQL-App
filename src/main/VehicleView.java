@@ -197,6 +197,58 @@ public class VehicleView {
         }
 
     };
+    /** Used when registering a vehicle: pick an existing owner/operator. */
+    private final RecordSearch<Map<String, String>> ownerSearch = new RecordSearch<>() {
+
+        protected String title()
+        {
+            return "owners";
+        }
+
+        protected List<Filter> filters()
+        {
+            return List.of(
+                    Filter.like("Owner name (any part)", "o.ownname"),
+                    Filter.like("Owner phone (any part)", "o.ownphone"),
+                    Filter.exact("Owner ID (complete)", "o.ownerid"));
+        }
+
+        protected void configure(QueryStructure q)
+        {
+            q.addTable("owner", "o", JoinType.JOIN);
+            q.addSelect("o.ownerid");
+            q.addSelect("o.ownname");
+            q.addSelect("o.ownphone");
+            q.addSelect("o.ownaddr");
+            q.addOrder("o.ownname", "ASC");
+            q.addOrder("o.ownerid", "ASC");
+        }
+
+        protected Map<String, String> fromRow(Map<String, String> row)
+        {
+            return row;
+        }
+
+        protected String[] headers()
+        {
+            return new String[] { "ID", "Name", "Phone", "Address" };
+        }
+
+        protected String[] cells(Map<String, String> r)
+        {
+            return new String[] {
+                    r.get("ownerid"),
+                    r.get("ownname"),
+                    r.get("ownphone"),
+                    r.get("ownaddr")
+            };
+        }
+
+        protected boolean oneFilterOnly()
+        {
+            return true;
+        }
+    };
 
     private static final String PLATE_PREFIX = "G03-";
 
@@ -269,7 +321,6 @@ public class VehicleView {
             System.out.println("[3] - Correct a vehicle's details");
             System.out.println("[4] - Delete a vehicle");
             System.out.println("[5] - Supporting workflow: Dispatch verifications (ForHire)");
-            System.out.println("[6] - Report 1: Vehicle Incident Involvement");
             System.out.println("[0] - Back to main menu");
             System.out.print("Enter a number: ");
 
@@ -290,9 +341,6 @@ public class VehicleView {
                         break;
                     case 5:
                         dispatchMenu();
-                        break;
-                    case 6:
-                        report();
                         break;
                     case 0:
                         back = true;
@@ -1231,41 +1279,7 @@ public class VehicleView {
 
     private Map<String, String> pickExistingOwner()
     {
-        String term = ask("Search owner name (or press Enter to list all): ").trim();
-
-        QueryStructure q = new QueryStructure();
-        q.addTable("owner", "o", JoinType.JOIN);
-        q.addSelect("o.ownerid");
-        q.addSelect("o.ownname");
-        q.addSelect("o.ownphone");
-        q.addSelect("o.ownaddr");
-        if (!term.isEmpty())
-        {
-            q.addCondition(null, ClauseType.WHERE, "AND", new Statement("o.ownname", "LIKE", List.of("%" + escapeLike(term) + "%")));
-        }
-        q.addOrder("o.ownname", "ASC");
-        q.addOrder("o.ownerid", "ASC");
-
-        if (!db.getQuery(q) || q.resultTable.isEmpty())
-        {
-            System.out.println("No matching owners found.");
-            return null;
-        }
-
-        int limit = Math.min(q.resultTable.size(), 15);
-        for (int i = 0; i < limit; i++)
-        {
-            Map<String, String> r = q.resultTable.get(i);
-            System.out.printf("  [%d] #%s %s | %s | %s%n",
-                    i + 1, r.get("ownerid"), r.get("ownname"), r.get("ownphone"), cut(r.get("ownaddr"), 30));
-        }
-        if (q.resultTable.size() > limit)
-        {
-            System.out.println("Showing the first " + limit + " of " + q.resultTable.size()
-                    + " owners. Cancel and search with a longer name to narrow the list.");
-        }
-        int pick = Input.askMenu("Select an owner (1-" + limit + "): ", limit);
-        return q.resultTable.get(pick - 1);
+        return ownerSearch.find("Select an owner / operator");
     }
 
     private boolean fleetExistsForOperator(int ownerid, String fleetno, String excludePlate)
