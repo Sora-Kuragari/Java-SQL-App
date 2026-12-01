@@ -1,18 +1,23 @@
 package main;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
-
-import main.RecordSearch;
+import static main.Input.ask;
+import static main.Input.cut;
 import model.Citation;
 import model.Driver;
 import model.QueryStructure;
+import model.QueryStructure.ClauseType;
 import model.QueryStructure.JoinType;
+import model.QueryStructure.Statement;
 
 public class CitationView{
 
@@ -28,7 +33,7 @@ public class CitationView{
         while (!out)
         {
 
-            System.out.println("=========================================");
+            System.out.println("\n=========================================");
             System.out.println("=          Citation Management          =");
             System.out.println("=========================================");
             System.out.println("[1] - Create New Citation");
@@ -40,6 +45,7 @@ public class CitationView{
             if (sc.hasNextInt())
             {
                 choice = sc.nextInt();
+                sc.nextLine();
 
                 switch (choice) {
                     case 1:
@@ -59,7 +65,7 @@ public class CitationView{
 
                         break;
                     case 3:
-                        generateReport();
+                        report();
                         break;
                     case 4:
                         out = true;
@@ -73,6 +79,7 @@ public class CitationView{
             } else
             {
                 System.out.println("Invalid Input.");
+                sc.nextLine();
             }
 
         }
@@ -172,7 +179,7 @@ public class CitationView{
 
                     /* SHOW */
                     System.out.println();
-                    System.out.println("=========================================");
+                    System.out.println("\n=========================================");
                     System.out.println("=[          Creating Citation          ]=");
                     System.out.println("=========================================");
                     System.out.printf("%10s %-30s\n", "citno:", citation.get("citno"));
@@ -237,7 +244,7 @@ public class CitationView{
         while (!out)
         {
 
-            System.out.println("=========================================");
+            System.out.println("\n=========================================");
             System.out.println("=[            View Citation            ]=");
             System.out.println("=========================================");
             System.out.printf("%10s %-30s\n", "citno:", citation.citno);
@@ -309,7 +316,7 @@ public class CitationView{
             {
                 int choice;
     
-                System.out.println("=========================================");
+                System.out.println("\n=========================================");
                 System.out.println("=[         Select What To Edit         ]=");
                 System.out.println("=========================================");
                 System.out.println("[1] - License Number");
@@ -353,7 +360,7 @@ public class CitationView{
                         }
                         break;
                     case 2:
-                        Map<String, String> vehicle = Citation.vehicleSearch.find("Search / list drivers");
+                        Map<String, String> vehicle = Citation.vehicleSearch.find("Search / list vehicles");
                         if (vehicle != null)
                         {
                             if (citation.incno == null)
@@ -389,7 +396,7 @@ public class CitationView{
                                 String[] dateSlice1 = date.split("-");
                                 String[] timeSlice1 = time.split(":");
 
-                                if (Integer.parseInt(timeSlice1[0]) <= 23 && Integer.parseInt(timeSlice1[2]) <= 59 && Integer.parseInt(timeSlice1[2]) <= 59)
+                                if (Integer.parseInt(timeSlice1[0]) <= 23 && Integer.parseInt(timeSlice1[1]) <= 59 && Integer.parseInt(timeSlice1[2]) <= 59)
                                 {
                                     LocalDateTime dateTime11 = LocalDateTime.of(
                                         Integer.parseInt(dateSlice1[0]), Integer.parseInt(dateSlice1[1]), Integer.parseInt(dateSlice1[2]), Integer.parseInt(timeSlice1[0]), Integer.parseInt(timeSlice1[1]), Integer.parseInt(timeSlice1[2])
@@ -505,21 +512,29 @@ public class CitationView{
                         break;
                     case 6:
                         System.out.print("Enter new Fine Amount: ");
-
+                        
                         if (sc.hasNextFloat())
                         {
                             float fine = sc.nextFloat();
+                            sc.nextLine();
 
-                            citation.fineamt = fine;
+                            if (fine > 0)
+                            {
+                                citation.fineamt = fine;
+                                Main.DB.updateRecord("citations", Map.of("fineamt", Float.toString(citation.fineamt)), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
+                                System.out.println("=[ Successfully Changes ]=");
+                            }  
+                            else
+                            {
+                                System.out.println("The fine amount must be greater than 0.");
+                            }
 
-                            Main.DB.updateRecord("citations", Map.of("fineamt", Float.toString(citation.fineamt)), List.of(new QueryStructure.Statement("citno", "=", List.of(citation.citno))));
-                            System.out.println("=[ Successfully Changes ]=");
-
-                        } else
+                        } 
+                        else
                         {
                             System.out.println("Invalid Input.");
+                            sc.nextLine();
                         }
-
                         break;
                     case 7:
                         out = true;
@@ -548,7 +563,7 @@ public class CitationView{
         if (citation.citstat == Citation.status.Pending)
         {
             
-            System.out.println("=========================================");
+            System.out.println("\n=========================================");
             System.out.println("=[          Deleting Citation          ]=");
             System.out.println("=========================================");
             System.out.printf("%10s %-30s\n", "citno:", citation.citno);
@@ -613,7 +628,7 @@ public class CitationView{
         if (citation.citstat == Citation.status.Pending)
         {
             
-            System.out.println("=========================================");
+            System.out.println("\n=========================================");
             System.out.println("=[          Voiding Citation           ]=");
             System.out.println("=========================================");
             System.out.printf("%10s %-30s\n", "citno:", citation.citno);
@@ -662,7 +677,7 @@ public class CitationView{
         if (citation.citstat == Citation.status.Pending)
         {
             
-            System.out.println("=========================================");
+            System.out.println("\n=========================================");
             System.out.println("=[         Recording Payment           ]=");
             System.out.println("=========================================");
             System.out.printf("%10s %-30s\n", "citno:", citation.citno);
@@ -705,9 +720,232 @@ public class CitationView{
 
     }
 
-    public void generateReport()
+    public void report()
     {
+        try 
+        {
+            runReport();
+        } 
+        catch (Input.Cancelled e)
+        {
+            System.out.println("Cancelling report.");
+        }
+    }
 
+    private void runReport()
+    {
+        System.out.println("\n=========================================");
+        System.out.println("=[           Citation Summary          ]=");
+        System.out.println("=========================================");
+        System.out.println("Type /cancel at any prompt to stop.");
+
+        // prompts the start and end dates
+        Input.Period period = Input.askPeriod("Paid from", "Paid until, whole day included");
+        LocalDate start = period.start();
+        LocalDate end = period.end();
+
+        // displays menu options for vehicle category filter
+        String[] vehClasses = { "Private", "ForHire" };
+        System.out.println("=[ Choose Vehicle Category ]=");
+        System.out.println("[1] - Private");
+        System.out.println("[2] - ForHire");
+        System.out.println("[3] - All");
+        System.out.println("=========================================");
+        int vcChoice = Input.askMenu("Enter option: ", 3);
+        String vehClass = null;
+        if (vcChoice <= 2) // if it's either private or ForHire
+        {
+            vehClass = vehClasses[vcChoice - 1]; // the corresponding category
+        }
+
+        // pulls the list of different types of violations
+        Citation.violation[] violations = Citation.violation.values();
+        System.out.println("=[ Choose Violation Type ]=");
+        for (int i = 0; i < violations.length; i++) 
+        {                                                                       // prints each type of violation 
+            System.out.println("[" + (i + 1) + "] - " + violations[i].name());  // prints Obstruction, IllegalParking, SignDisregard, and All violations
+        }
+        System.out.println("[" + (violations.length + 1) + "] - All");
+        System.out.println("=========================================");
+        int vChoice = Input.askMenu("Enter option: ", violations.length + 1);
+        Citation.violation violation = null;
+        if (vChoice <= violations.length)
+        {
+            violation = violations[vChoice - 1]; // the corresponding violation
+        }
+
+        // pulls the list of different types of payment methods
+        Citation.payment[] methods = Citation.payment.values();
+        System.out.println("=[ Choose Payment Method ]=");
+        for (int i = 0; i < methods.length; i++)
+        {
+            System.out.println("[" + (i + 1) + "] - " + methods[i].name()); // prints Cash, Electronic, and All payment methods
+        }
+        System.out.println("[" + (methods.length + 1) + "] - All");
+        System.out.println("=========================================");
+        int mChoice = Input.askMenu("Enter option: ", methods.length + 1);
+        Citation.payment method = null;
+        if (mChoice <= methods.length)
+        {
+            method = methods[mChoice - 1]; // the corresponding payment method
+        }
+
+        // optional minimum collection total
+        // lets the user pick the minimum value
+        BigDecimal minTotal = askMinCollection();
+
+        // query: the paid citations only
+        QueryStructure q = new QueryStructure();
+        q.addTable("citations", "c", JoinType.JOIN);
+        q.addTable("vehicle", "v", JoinType.JOIN);
+        q.addCondition("vehicle", ClauseType.ON, "AND", new Statement("v.plateno", "=", List.of("c.plateno")));
+
+        q.addSelect("c.violtype");
+        q.addSelect("c.paymeth");
+        q.addSelect("COUNT(c.citno) AS settled_count");
+        q.addSelect("SUM(c.fineamt) AS total_collections");
+
+        q.addCondition(null, ClauseType.WHERE, "AND", new Statement("c.citstat", "=", List.of("Paid")));
+        q.addCondition(null, ClauseType.WHERE, "AND", new Statement("c.paidat", ">=", List.of(start.toString())));
+        q.addCondition(null, ClauseType.WHERE, "AND", new Statement("c.paidat", "<", List.of(end.plusDays(1).toString())));
+
+        if (vehClass != null)
+        {
+            q.addCondition(null, ClauseType.WHERE, "AND", new Statement("v.vehclass", "=", List.of(vehClass)));
+        }
+        if (violation != null)
+        {
+            q.addCondition(null, ClauseType.WHERE, "AND", new Statement("c.violtype", "=", List.of(violation.name())));
+        }
+        if (method != null)
+        {
+            q.addCondition(null, ClauseType.WHERE, "AND", new Statement("c.paymeth", "=", List.of(method.name())));
+        }
+
+        q.addGroup("c.violtype");
+        q.addGroup("c.paymeth");
+
+        if (minTotal != null)
+        {
+            q.addCondition(null, ClauseType.HAVING, "AND",
+                    new Statement("SUM(c.fineamt)", ">=", List.of(minTotal.toPlainString())));
+        }
+
+        q.addOrder("SUM(c.fineamt)", "DESC");
+        q.addOrder("c.violtype", "ASC");
+        q.addOrder("c.paymeth", "ASC");
+
+        boolean ok = Main.DB.getQuery(q);
+
+        // display labels for the filters
+        // vehicle category
+        String vehClassText = "All";
+        if (vehClass != null)
+        {
+            vehClassText = vehClass;
+        }
+
+        // violation type
+        String violationText = "All";
+        if (violation != null)
+        {
+            violationText = violation.name();
+        }
+
+        // payment method
+        String methodText = "All";
+        if (method != null)
+        {
+            methodText = method.name();
+        }
+
+        // minimum collection total
+        String minTotalText = "None";
+        if (minTotal != null)
+        {
+            minTotalText = pesos(minTotal);
+        }
+
+        System.out.println();
+        System.out.println("\n=========================================");
+        System.out.println("=[           Citation Summary          ]=");
+        System.out.println("=========================================");
+        System.out.printf("%20s %-30s%n", "Payment Period:", start + " to " + end + " (inclusive)");
+        System.out.printf("%20s %-30s%n", "Vehicle Category:", vehClassText);
+        System.out.printf("%20s %-30s%n", "Violation Type:", violationText);
+        System.out.printf("%20s %-30s%n", "Payment Method:", methodText);
+        System.out.printf("%20s %-30s%n", "Minimum Collection:", minTotalText);
+        System.out.println("Note: Includes Paid citations by payment date only (Pending/Voided excluded).");
+        System.out.println("=========================================");
+
+        if (!ok) // error
+        {
+            System.out.println("Error: the report could not be generated. See the database message above.");
+            return;
+        }
+
+        if (q.resultTable.isEmpty())
+        {
+            System.out.println("No paid citations match these filters.");
+            System.out.println("Settlements may occur even outside the selected filters.");
+            System.out.println("=========================================");
+            return;
+        }
+
+        System.out.printf("%-18s %-14s %10s %18s%n", "Violation", "Payment Method", "Settled", "Total Collections");
+        System.out.println("===============================================================");
+
+        int totalCount = 0;
+        BigDecimal grandTotal = BigDecimal.ZERO;
+
+        for (Map<String, String> row : q.resultTable)
+        {
+            int count = Integer.parseInt(row.get("settled_count"));
+            BigDecimal total = new BigDecimal(row.get("total_collections"));
+
+            totalCount += count;
+            grandTotal = grandTotal.add(total);
+
+            System.out.printf("%-18s %-14s %10d %18s%n",
+                    cut(row.get("violtype"), 18),
+                    cut(row.get("paymeth"), 14),
+                    count,
+                    pesos(total));
+        }
+
+        System.out.println("===============================================================");
+        System.out.println("Groups listed: " + q.resultTable.size()
+                + " | Settled citations: " + totalCount
+                + " | Grand total: " + pesos(grandTotal));
+        System.out.println("=========================================");
+    }
+
+    private BigDecimal askMinCollection()
+    {
+        while (true)
+        {
+            String value = ask("Enter minimum collection total in PHP (press Enter for none): ");
+            if (value.isEmpty())
+            {
+                return null;
+            }
+            try {
+                BigDecimal amount = new BigDecimal(value);
+                if (amount.compareTo(BigDecimal.ZERO) >= 0)
+                {
+                    return amount;
+                }
+            } catch (NumberFormatException e)
+            {
+                // falls through to message below
+            }
+            System.out.println("Invalid Input. Enter a non-negative amount, or press Enter for none.");
+        }
+    }
+
+    private String pesos(BigDecimal amount)
+    {
+        return String.format(Locale.US, "PHP %,.2f", amount);
     }
 
 

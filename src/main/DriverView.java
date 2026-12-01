@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
+import static main.Input.ask;
+import static main.Input.cut;
 import model.Citation;
 import model.DatabaseService;
 import model.Driver;
@@ -15,8 +17,6 @@ import model.QueryStructure;
 import model.QueryStructure.ClauseType;
 import model.QueryStructure.JoinType;
 import model.QueryStructure.Statement;
-import static main.Input.ask;
-import static main.Input.cut;
 
 /**
  * MEMBER 2: Driver management (search, register, correct, delete) and Report 2.
@@ -545,7 +545,7 @@ public class DriverView {
         }
 
         // Status: exactly one
-        Citation.citation[] statuses = Citation.citation.values();
+        Citation.status[] statuses = Citation.status.values();
 
         System.out.println("Citation status (enter a number, one status only):");
         for (int i = 0; i < statuses.length; i++)
@@ -553,7 +553,7 @@ public class DriverView {
             System.out.println("  [" + (i + 1) + "] " + statuses[i]);
         }
 
-        Citation.citation status = statuses[Input.askMenu("Enter a number: ", statuses.length) - 1];
+        Citation.status status = statuses[Input.askMenu("Enter a number: ", statuses.length) - 1];
 
         // SHARED: Input.askMinimum(prompt) reads an optional whole number. Blank returns 0 (= no minimum).
         int minimum = Input.askMinimum("Minimum citations per driver (press Enter for no minimum): ");
@@ -656,7 +656,7 @@ public class DriverView {
                 + " | Total assessed: " + pesos(totalAmount));
     }
 
-    private String amountMeaning(Citation.citation status)
+    private String amountMeaning(Citation.status status)
     {
         switch (status)
         {

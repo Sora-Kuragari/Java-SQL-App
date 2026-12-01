@@ -1,11 +1,8 @@
 package model;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
-
 import main.Main;
 import main.RecordSearch;
 import model.QueryStructure.JoinType;
@@ -52,7 +49,7 @@ public class Citation {
 
     public Citation(Map<String, String> data)
     {
-
+        this.incno = data.get("incno");
         this.citno = data.get("citno");
         this.licno = data.get("licno");
         this.plateno = data.get("plateno");
@@ -160,7 +157,7 @@ public class Citation {
             return List.of(
                 new Filter("Citation Number (the complete number)", "c.citno", true),
                 new Filter("License Number (the complete number)", "c.licno", true),
-                new Filter("Driver Name", "d.plateno", false),
+                new Filter("Driver Name", "d.fullname", false),
                 new Filter("Plate Number (the complete number)", "c.plateno", true),
                 Filter.from("Issuance Date (After)", "c.issuedat"),
                 Filter.until("Issuance Date (Before)", "c.issuedat"),
@@ -178,7 +175,7 @@ public class Citation {
             q.addTable("drivers", "d", JoinType.JOIN);
 
             q.addCondition("drivers", QueryStructure.ClauseType.ON, "AND", new QueryStructure.Statement("c.licno", "=", List.of("d.licno")));
-
+            q.addOrder("c.issuedat", "DESC");
             q.addOrder("c.citno", "ASC");
         }
 
