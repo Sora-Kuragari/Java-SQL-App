@@ -10,95 +10,6 @@ import model.QueryStructure.ClauseType;
 import model.QueryStructure.JoinType;
 import model.QueryStructure.Statement;
 
-/**
- * Generic "filter, list, pick one" search used by every record type.
- *
- * It asks for the filters, runs the query, shows a paged list and lets the user pick a row.
- * A subclass only describes its own record: filters(), configure(), fromRow(), headers(), cells().
- *
- * Two ways to use a subclass:
- *   find(heading)   interactive: prompts, lists, returns the chosen item (null = nothing matched or cancelled)
- *   query(values)   silent: no prompts, returns every match (null = the query failed)
- *
- * find() prints the prompts, the list and the "No ... found" message. It does NOT print the details of the
- * chosen record. The caller does that, as DriverView does with showDriver(chosen).
- *
- * ====================================================================================
- * HOW TO WRITE A SEARCH FOR YOUR OWN RECORD
- * ====================================================================================
- *
- * 1. Create a class in the main package, e.g.  public class MySearch extends RecordSearch<T>
- *    T is what find() returns. Use a model object with a fromRow(...) method (like Driver),
- *    or Map<String, String> to get the raw row (read values with row.get("plateno")).
- *    The Citation class cannot be used as T because its constructor generates a new ID.
- *
- * 2. Fill in the methods:
- *      title()      plural name used in messages, e.g. "vehicles"
- *      filters()    one Filter per search criterion in the case, in the order they are asked
- *      configure()  the fixed query: addTable (with joins), addSelect, addOrder.
- *                   Do NOT add WHERE conditions here. The filters add them for you.
- *      fromRow()    turns one result row into T
- *      headers()    column titles of the list
- *      cells()      the values of one list row, same count and order as headers()
- *      emptyHint()  optional: what "no match" means for this record
- *
- * 3. Choose the kind of each Filter:
- *      Filter.exact(label, column)                  the complete value is typed
- *      Filter.like(label, column)                   any part of the value is typed
- *      Filter.choice(label, column, "A", "B")       fixed menu, the user picks a number
- *      Filter.choice(label, column, lookup(table, valueColumn, labelColumn))
- *                                                   menu read from a lookup table (e.g. barangay)
- *      Filter.from(label, column) then Filter.until(label, column)
- *                                                   date range. Put them one after the other, same column.
- *                                                   The last day is included completely.
- *
- * 4. Things that are easy to get wrong:
- *      - Columns carry the table alias, e.g. "d.licno", and the alias must match addTable.
- *      - A join needs addTable(name, alias, JoinType.JOIN or LEFTJOIN) AND an ON condition:
- *          q.addCondition("tableName", ClauseType.ON, "AND", new Statement("a.x", "=", List.of("b.y")));
- *        The first argument is the table NAME, and the value is a column of the other table.
- *      - Use LEFTJOIN when the other table may have no row (e.g. fleet number of a private vehicle).
- *      - Result columns come back without the alias: "d.fullname" is row.get("fullname").
- *        If two tables share a column name, select one with AS (e.g. "c.licno AS cit_licno").
- *      - Columns that can be NULL: use cell(row, "key") in cells(). It shows "-".
- *      - A join that only one filter needs: override configure(q, values) instead of configure(q)
- *        and add the table only when that filter's value is not blank. This avoids repeated rows.
- *      - The values passed to query() follow the order of filters(). "" skips a filter.
- *
- * 5. Use it:
- *      Map<String, String> row = new MySearch().find("Search / list things");
- *      if (row != null) { ... show it, correct it, delete it ... }
- *
- * ====================================================================================
- * WHAT THE CASE LISTS FOR EACH SEARCH (to check your filters, columns and order)
- * ====================================================================================
- *
- *   Vehicle (Member 1)
- *     Filters: plate, part of owner name, vehicle category, operator-scoped fleet reference
- *     Columns: plate, manufacturer, model, category, current owner, fleet reference
- *     Order:   plate
- *     Tables:  vehicle, owner, hirevehicle (fleet number, only for ForHire vehicles)
- *     Note:    fleet numbers are unique only within one operator
- *
- *   Dispatch verification (Member 1)
- *     Filters: dispatch reference, plate, run reference, departure date range
- *     Columns: reference, plate, run reference, departure, origin, destination, confirmation time
- *     Order:   departure newest first, then reference
- *     Note:    no match must not be presented as proof that a vehicle never operated
- *
- *   Incident (Member 3)
- *     Filters: incident reference, occurrence date range, barangay, category, status, involved plate
- *     Columns: reference, occurrence time, barangay, location, category, status
- *     Order:   newest occurrence first, then reference
- *     Note:    the involved plate needs the involvement table. Join it only when a plate is entered.
- *
- *   Citation (Member 4)
- *     Filters: citation number, license number, driver name, plate, issuance date range, violation, status
- *     Columns: citation number, driver, vehicle, issuance time, violation, assessed amount, status,
- *              settlement details (paid time, method, receipt) when present
- *     Order:   newest issuance first, then citation number
- *     Note:    a blank payment value is not proof of settlement. Only the status says that.
- */
 public abstract class RecordSearch<T> {
 
     /* ------------------------------------------------------------------ */
@@ -122,7 +33,7 @@ public abstract class RecordSearch<T> {
     }
 
     /**
-     * One search criterion.
+     * One search criteria
      * label   the prompt shown to the user. Date labels should include the format, e.g. "Issued from (YYYY-MM-DD)".
      *         Text after " (" is left out of the "No ... found for" message.
      * column  the column in the query, with its table alias (e.g. "d.licno")
@@ -185,9 +96,6 @@ public abstract class RecordSearch<T> {
         }
     }
 
-    /* ------------------------------------------------------------------ */
-    /* WHAT A SUBCLASS SUPPLIES                                           */
-    /* ------------------------------------------------------------------ */
 
     /** Plural name used in messages, e.g. "drivers". */
     protected abstract String title();

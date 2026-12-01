@@ -596,7 +596,6 @@ public class DriverView {
         }
         System.out.println("  [" + (violations.length + 1) + "] All violations");
 
-        // SHARED: Input.askMenu(prompt, max) reads a number from 1 to max. The caller prints the options.
         // The number is mapped back to the real stored value (violations[v - 1]), never saved as the number.
         int v = Input.askMenu("Enter a number: ", violations.length + 1);
         Citation.violation violation = null;
@@ -617,7 +616,6 @@ public class DriverView {
 
         Citation.status status = statuses[Input.askMenu("Enter a number: ", statuses.length) - 1];
 
-        // SHARED: Input.askMinimum(prompt) reads an optional whole number. Blank returns 0 (= no minimum).
         int minimum = Input.askMinimum("Minimum citations per driver (press Enter for no minimum): ");
 
         // SELECT d.licno, d.fullname, COUNT(c.citno), SUM(c.fineamt) ... GROUP BY d.licno ... ORDER BY count DESC, licno
