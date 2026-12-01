@@ -2,22 +2,17 @@ package main;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Scanner;
 import model.Citation;
-import model.DatabaseService;
 import model.Driver;
 import model.QueryStructure;
 import model.QueryStructure.ClauseType;
 import model.QueryStructure.JoinType;
 import model.QueryStructure.Statement;
-import static main.Input.ask;
 import static main.Input.cut;
 
 
@@ -58,7 +53,7 @@ public class DriverView {
 
         protected Driver fromRow(Map<String, String> row)
         {
-            return Driver.fromRow(row);
+            return new Driver(row);
         }
 
         protected String[] headers()
@@ -108,14 +103,14 @@ public class DriverView {
                         Driver drive = registerDriver();
                         if (drive != null)
                         {
-                            displayCitation(drive);
+                            displayDriver(drive);
                         }
                         break;
                     case 2:
                         Driver data = driverSearch.find("Search / list drivers");
                         if (data != null)
                         {
-                            displayCitation(data);
+                            displayDriver(data);
                         }
 
                         break;
@@ -150,7 +145,7 @@ public class DriverView {
         Driver data = driverSearch.find("Search similar drivers");
         if (data != null)
         {
-            displayCitation(data);
+            displayDriver(data);
         } else
         {
             System.out.println("=[ Registering new Driver ]=");
@@ -218,7 +213,7 @@ public class DriverView {
                         {
                             Main.DB.addRecord("drivers", driverData);
     
-                            System.out.println("\n\nSuccessfully created a new Citation\n");
+                            System.out.println("\n\nSuccessfully registered new Driver\n");
     
                             return new Driver(driverData);
                         }
@@ -248,7 +243,7 @@ public class DriverView {
     /* DISPLAY                                                            */
     /* ------------------------------------------------------------------ */
 
-    public void displayCitation(Driver driver)
+    public void displayDriver(Driver driver)
     {
         int choice;
 
@@ -539,7 +534,7 @@ public class DriverView {
             {
                     
                 System.out.println("=========================================");
-                System.out.println("You are about to permanently delete this citation");
+                System.out.println("You are about to permanently delete this driver record");
                 System.out.print("Enter the License Number to Confirm: ");
 
                 confirmation = sc.nextLine();
@@ -547,7 +542,7 @@ public class DriverView {
                 if (confirmation.equals(driver.licno))
                 {
                     Main.DB.deleteRecord("drivers", List.of(new QueryStructure.Statement("licno", "=", List.of(driver.licno))));
-                    System.out.println("Citation has been deleted permanently");
+                    System.out.println("Driver record has been deleted permanently");
                     return true;
 
                 } else
@@ -588,14 +583,10 @@ public class DriverView {
         System.out.println();
         System.out.println("=== Report 2: Driver Citation Summary ===");
 
-        // SHARED: Input.askPeriod(startLabel, endLabel) asks for both dates, checks the YYYY-MM-DD format
-        // and that the start is not after the end, and asks again until the period is valid.
-        // Both days are included. The query below handles the end day with  issuedat < end + 1 day.
         Input.Period period = Input.askPeriod("Issued from", "Issued until, whole day included");
         LocalDate start = period.start();
         LocalDate end = period.end();
 
-        // Violation: the labels come from the Citation enum, so they match the stored values
         Citation.violation[] violations = Citation.violation.values();
 
         System.out.println("Violation (enter a number):");
@@ -749,17 +740,6 @@ public class DriverView {
     /* HELPERS                                                            */
     /* ------------------------------------------------------------------ */
 
-    // Phone has its own format check; every other field only needs the required/length check
-    private String fieldError(String label, String value, int max)
-    {
-        if (label.equals("Phone"))
-        {
-            return Driver.checkPhone(value);
-        }
-
-        return Driver.checkText(label, value, max);
-    }
-
     public int getChoice()
     {
         if (sc.hasNextInt())
@@ -773,75 +753,4 @@ public class DriverView {
             return 0;
         }
     }
-
-    private String askRequired(String label, int max)
-    {
-        while (true)
-        {
-            String value = ask(label + ": ");
-            String error = fieldError(label, value, max);
-
-            if (error == null)
-            {
-                return value;
-            }
-
-            System.out.println(error + " Please try again.");
-        }
-    }
-
-    // Enter keeps the saved value
-    private String askEdit(String label, String current, int max)
-    {
-        while (true)
-        {
-            String value = ask(label + " [" + current + "]: ");
-
-            if (value.isEmpty())
-            {
-                return current;
-            }
-
-            String error = fieldError(label, value, max);
-
-            if (error == null)
-            {
-                return value;
-            }
-
-            System.out.println(error + " Please try again.");
-        }
-    }
-
-    // current == null: required (registration). Otherwise Enter keeps the saved date (correction).
-    private LocalDate askBirthdate(LocalDate current)
-    {
-        while (true)
-        {
-            String prompt = "Birth date (YYYY-MM-DD) [" + current + "]: ";
-
-            if (current == null)
-            {
-                prompt = "Birth date (YYYY-MM-DD): ";
-            }
-
-            String value = ask(prompt);
-
-            if (value.isEmpty() && current != null)
-            {
-                return current;
-            }
-
-            try {
-                return Driver.parseBirthdate(value);
-            } catch (IllegalArgumentException e)
-            {
-                System.out.println(e.getMessage() + " Please try again.");
-            }
-        }
-    }
-
-    // [MOVED to Input] askDate, askMenu, askMinimum and confirm are shared now.
-    // See the Input.xxx calls above for how they are used.
-
 }
