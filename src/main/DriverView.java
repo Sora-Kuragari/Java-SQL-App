@@ -86,7 +86,7 @@ public class DriverView {
         {
 
             System.out.println("=========================================");
-            System.out.println("=          Citation Management          =");
+            System.out.println("=           Driver Management           =");
             System.out.println("=========================================");
             System.out.println("[1] - Register a new driver");
             System.out.println("[2] - Search / list drivers");
@@ -144,7 +144,8 @@ public class DriverView {
     {
         Map<String, String> driverData = new HashMap<>();
 
-        Driver data = driverSearch.find("Search similar drivers");
+        Driver data = driverSearch.select(driverSearch.query(driverSearch.askFilters(driverSearch.filters())));
+
         if (data != null)
         {
             displayDriver(data);
