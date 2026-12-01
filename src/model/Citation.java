@@ -244,7 +244,7 @@ public class Citation {
         // Converts one result row (column label -> value) into the object the search returns
         protected Driver fromRow(Map<String, String> row)
         {
-            return Driver.fromRow(row);
+            return new Driver(row);
         }
 
         // Column titles of the result table. cells() below must have the same number of entries, in the same order.
