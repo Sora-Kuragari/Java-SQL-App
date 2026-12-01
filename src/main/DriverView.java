@@ -84,7 +84,7 @@ public class DriverView {
         {
 
             System.out.println("=========================================");
-            System.out.println("=          Citation Management          =");
+            System.out.println("=           Driver Management           =");
             System.out.println("=========================================");
             System.out.println("[1] - Register a new driver");
             System.out.println("[2] - Search / list drivers");
@@ -142,7 +142,8 @@ public class DriverView {
     {
         Map<String, String> driverData = new HashMap<>();
 
-        Driver data = driverSearch.find("Search similar drivers");
+        Driver data = driverSearch.select(driverSearch.query(driverSearch.askFilters(driverSearch.filters())));
+
         if (data != null)
         {
             displayDriver(data);
@@ -607,7 +608,7 @@ public class DriverView {
         }
 
         // Status: exactly one
-        Citation.citation[] statuses = Citation.citation.values();
+        Citation.status[] statuses = Citation.status.values();
 
         System.out.println("Citation status (enter a number, one status only):");
         for (int i = 0; i < statuses.length; i++)
@@ -615,7 +616,7 @@ public class DriverView {
             System.out.println("  [" + (i + 1) + "] " + statuses[i]);
         }
 
-        Citation.citation status = statuses[Input.askMenu("Enter a number: ", statuses.length) - 1];
+        Citation.status status = statuses[Input.askMenu("Enter a number: ", statuses.length) - 1];
 
         // SHARED: Input.askMinimum(prompt) reads an optional whole number. Blank returns 0 (= no minimum).
         int minimum = Input.askMinimum("Minimum citations per driver (press Enter for no minimum): ");
@@ -718,7 +719,7 @@ public class DriverView {
                 + " | Total assessed: " + pesos(totalAmount));
     }
 
-    private String amountMeaning(Citation.citation status)
+    private String amountMeaning(Citation.status status)
     {
         switch (status)
         {
