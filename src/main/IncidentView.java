@@ -207,7 +207,7 @@ public class IncidentView {
 
         protected Driver fromRow(Map<String, String> row)
         {
-            return Driver.fromRow(row);
+            return new Driver(row);
         }
 
         protected String[] headers()
