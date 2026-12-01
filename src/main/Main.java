@@ -35,7 +35,7 @@ public class Main {
                     System.out.println("MEMBER 1 work! (Vehicle and dispatch)");
                     break;
                 case 2:
-                    driverView.menu();  
+                    driverView.DriverMenu();  
                     break;
                 case 3:
                     System.out.println("MEMBER 3 work! (Incident and involvement)");

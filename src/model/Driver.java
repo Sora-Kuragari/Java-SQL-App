@@ -6,8 +6,13 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+
+import main.Main;
+import main.RecordSearch;
+import model.QueryStructure.JoinType;
 
 /**
  * One row of the drivers table.
@@ -31,11 +36,20 @@ public class Driver {
 
     public final String licno;      // License Number (primary key, never changed)
     public String fullname;         // Full Name
-    public LocalDate birthdt;       // Birth Date
+    public String birthdt;       // Birth Date
     public String phone;            // Telephone Number
     public String address;          // Address
 
-    public Driver(String licno, String fullname, LocalDate birthdt, String phone, String address)
+    public Driver(Map<String, String> data)
+    {
+        this.licno = data.get("licno");
+        this.fullname = data.get("fullname");
+        this.birthdt = data.get("birthdt");
+        this.phone = data.get("phone");
+        this.address = data.get("address");
+    }
+
+    public Driver(String licno, String fullname, String birthdt, String phone, String address)
     {
         this.licno = licno;
         this.fullname = fullname;
@@ -50,7 +64,7 @@ public class Driver {
         return new Driver(
             row.get("licno"),
             row.get("fullname"),
-            LocalDate.parse(row.get("birthdt")),
+            row.get("birthdt"),
             row.get("phone"),
             row.get("address"));
     }
@@ -79,106 +93,96 @@ public class Driver {
             && Objects.equals(address, other.address);
     }
 
-    /* VALIDATION */
-
-    public static LocalDate today()
+    public static String generateID(String id, String table)
     {
-        return LocalDate.now(OFFICE_ZONE);
+        String newString = "";
+
+        QueryStructure query = new QueryStructure();
+
+        query.addSelect(id);
+        query.addTable(table, "", null);
+        query.addOrder(id, "DESC");
+
+        if (Main.DB.getQuery(query))
+        {
+            for (Map<String, String> data : query.resultTable)
+            {
+                for (String value : data.values())
+                {
+                    char[] charArray = value.toCharArray();
+
+                    for (int i = charArray.length - 1; i > 0; i--)
+                    {
+                        if (charArray[i] == '9')
+                        {
+                            charArray[i] = '0';
+                        } else
+                        {
+                            charArray[i] = (char) (charArray[i] + 1);
+                            break;
+                        }
+                    }
+
+                    newString = new String(charArray);
+
+                    break;
+                }
+                break;
+            }
+        }
+
+        return newString;
+
     }
 
-    /** @return an error message, or null when the text is acceptable */
-    public static String checkText(String label, String value, int max)
+    public RecordSearch<Driver> driverSearch = new RecordSearch<>()
     {
-        if (value == null || value.trim().isEmpty())
+
+        protected String title()
         {
-            return label + " is required.";
+            return "drivers";
         }
 
-        if (value.trim().length() > max)
+        protected List<Filter> filters()
         {
-            return label + " is too long (maximum " + max + " characters).";
+            return List.of(
+                    new Filter("License number (the complete number)", "d.licno", true),
+                    new Filter("Name (any part of the full name)", "d.fullname", false),
+                    new Filter("Phone (any part of the number)", "d.phone", false));
         }
 
-        return null;
-    }
-
-    /** Strict YYYY-MM-DD parsing. */
-    public static LocalDate parseDate(String raw)
-    {
-        if (raw == null || raw.trim().isEmpty())
+        protected void configure(QueryStructure q)
         {
-            throw new IllegalArgumentException("A date is required.");
+            q.addTable("drivers", "d", JoinType.JOIN);
+
+            q.addSelect("d.licno");
+            q.addSelect("d.fullname");
+            q.addSelect("d.birthdt");
+            q.addSelect("d.phone");
+            q.addSelect("d.address");
+
+            q.addOrder("d.fullname", "ASC");
+            q.addOrder("d.licno", "ASC");
         }
 
-        try {
-            return LocalDate.parse(raw.trim(), DATE_FORMAT);
-        } catch (DateTimeParseException e)
+        protected Driver fromRow(Map<String, String> row)
         {
-            throw new IllegalArgumentException("Enter a real date as YYYY-MM-DD, for example 2001-03-25.");
-        }
-    }
-
-    /** Birth date: a real date that is not in the future. */
-    public static LocalDate parseBirthdate(String raw)
-    {
-        LocalDate date = parseDate(raw);
-
-        if (date.isAfter(today()))
-        {
-            throw new IllegalArgumentException("Birth date cannot be in the future.");
+            return Driver.fromRow(row);
         }
 
-        return date;
-    }   
-
-    public static String checkPhone(String value)
-    {
-    String error = checkText("Phone", value, MAX_PHONE);
-    if (error != null)
-    {
-        return error;
-    }
-
-    if (!value.trim().matches("[0-9+\\-() ]*[0-9][0-9+\\-() ]*"))
-    {
-        return "Phone may only contain digits, spaces and + - ( ), and needs at least one digit.";
-    }
-    return null;
-    }
-
-    /** Full check of every field. Run it again right before saving. @return first error, or null */
-    public String validate()
-    {
-        String error;
-
-        if ((error = checkText("License number", licno, MAX_LICNO)) != null)
+        protected String[] headers()
         {
-            return error;
-        }
-        if ((error = checkText("Full name", fullname, MAX_FULLNAME)) != null)
-        {
-            return error;
-        }
-        if ((error = checkPhone(phone)) != null)
-        {
-            return error;
-        }
-        if ((error = checkText("Address", address, MAX_ADDRESS)) != null)
-        {
-            return error;
+            return new String[] { "License", "Full name", "Birth date", "Phone", "Address" };
         }
 
-        if (birthdt == null)
+        protected String[] cells(Driver d)
         {
-            return "Birth date is required.";
+            return new String[] { d.licno, d.fullname, d.birthdt.toString(), d.phone, d.address };
         }
-
-        if (birthdt.isAfter(today()))
+        protected boolean oneFilterOnly()
         {
-            return "Birth date cannot be in the future.";
+            return true;
         }
-
-        return null;
-    }
+    };
 
 }
